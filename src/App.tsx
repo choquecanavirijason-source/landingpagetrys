@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import './App.css'
 import { icons } from './icons'
-import { APP_MODE, APP_ORIGIN, isLoginRoute, loginUrl, appUrl } from './config'
-import { api, ApiError, newRequestId } from './api'
 import heroArt from './assets/figma/home-hero.png'
 import heroArtWide from './assets/figma/home-hero-wide.png'
 import {
@@ -52,7 +50,7 @@ const SHOW_PLACEHOLDER_LOGOS = false
 /* ------------------------------------------------------------------ */
 type Route = {
   page:
-    | 'home' | 'search' | 'profile' | 'login' | 'signup' | 'password' | 'confirmation' | 'support'
+    | 'home' | 'search' | 'profile'
     | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings'
   profileId?: number
   category?: string
@@ -61,15 +59,10 @@ type Route = {
 function routeFromPath(path: string): Route {
   const profileMatch = path.match(/^\/profile\/(\d+)/)
   if (profileMatch) return { page: 'profile', profileId: Number(profileMatch[1]) }
-  if (path.startsWith('/login')) return { page: 'login' }
-  if (path.startsWith('/password')) return { page: 'password' }
-  if (path.startsWith('/confirmation')) return { page: 'confirmation' }
-  if (path.startsWith('/support')) return { page: 'support' }
   if (path.startsWith('/blog/client-resources')) return { page: 'client-guide' }
   if (path.startsWith('/blog')) return { page: 'blog' }
   if (path.startsWith('/sex-work-faq')) return { page: 'sex-work-faq' }
   if (path.startsWith('/about/beginnings')) return { page: 'beginnings' }
-  if (path.startsWith('/sign-up')) return { page: 'signup' }
   const searchMatch = path.match(/^\/search\/([a-z0-9-]+)/)
   if (searchMatch) return { page: 'search', category: searchMatch[1] }
   if (path.startsWith('/search')) return { page: 'search' }
@@ -164,9 +157,12 @@ function Header({ go, minimal = false }: { go: (path: string) => void; minimal?:
           Search
         </a>
         <div className="header__account">
-          <a href="/login" onClick={nav(go, '/login')}>Log in</a>
+          {/* Login y Sign up deshabilitados por ahora: el flujo de login lo desarrolla
+              otro colega en su propio proyecto/dominio.
+              TODO: apuntar al dominio de login en .link cuando esté listo. */}
+          <a href="/login" onClick={event => event.preventDefault()}>Log in</a>
           <span>or</span>
-          <a href="/sign-up" onClick={nav(go, '/sign-up')}>Sign up</a>
+          <a href="/sign-up" onClick={event => event.preventDefault()}>Sign up</a>
         </div>
       </div>
     </header>
@@ -1159,8 +1155,8 @@ function Footer({
 }) {
   const linkTarget: Record<string, string> = {
     Home: '/',
-    'Sign Up': '/sign-up',
-    Login: '/login',
+    // 'Sign Up' y 'Login' deshabilitados por ahora: el login lo hace otro colega.
+    // Sin destino => no redirigen. TODO: apuntar al dominio de login en .link.
     Locations: '/search',
     'All Escorts': '/search',
     Blog: '/blog',
@@ -1600,622 +1596,6 @@ function ProfilePage({
 }
 
 /* ------------------------------------------------------------------ */
-/* Login (node 1:4036)                                                 */
-/* ------------------------------------------------------------------ */
-function LoginPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
-  const [email, setEmail] = useState('')
-  const [password, setPassword] = useState('')
-  const [code, setCode] = useState('')
-  const [remember, setRemember] = useState(false)
-  const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
-  // ---- Real backend auth flow state ----
-  // request_id lives for the entire login session (captcha -> submit).
-  const requestIdRef = useRef<string>('')
-  const [captchaImg, setCaptchaImg] = useState<string>('')
-  const [captchaLoading, setCaptchaLoading] = useState(false)
-  const [submitting, setSubmitting] = useState(false)
-  // If the backend requires 2FA, we move to this step.
-  const [twofa, setTwofa] = useState<{ challengeId: string; code: string } | null>(null)
-
-  // Load a real captcha from the backend on mount (with retries).
-  useEffect(() => {
-    let cancelled = false
-    const load = async (attempt = 0) => {
-      setCaptchaLoading(true)
-      setError('')
-      try {
-        if (!requestIdRef.current) requestIdRef.current = newRequestId()
-        const r = await api.browserStart(requestIdRef.current, attempt > 0)
-        if (!cancelled) setCaptchaImg(r.image_data_url)
-      } catch (err) {
-        if (!cancelled) {
-          if (attempt < 3) {
-            setTimeout(() => { if (!cancelled) void load(attempt + 1) }, 3000)
-            return
-          }
-          const msg = err instanceof ApiError ? err.message : 'Could not load the captcha.'
-          setError(msg)
-        }
-      } finally {
-        if (!cancelled) setCaptchaLoading(false)
-      }
-    }
-    void load()
-    return () => { cancelled = true }
-  }, [])
-
-  const refreshCaptcha = async () => {
-    setCaptchaLoading(true)
-    setError('')
-    try {
-      if (!requestIdRef.current) requestIdRef.current = newRequestId()
-      const r = await api.browserStart(requestIdRef.current, true)
-      setCaptchaImg(r.image_data_url)
-      setCode('')
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not reload the captcha.')
-    } finally {
-      setCaptchaLoading(false)
-    }
-  }
-
-  // Auto-refresh silencioso del captcha cada 2 min (evita 429 de la plataforma).
-  useEffect(() => {
-    const id = window.setInterval(() => {
-      if (submitting || twofa || done) return
-      void (async () => {
-        try {
-          if (!requestIdRef.current) requestIdRef.current = newRequestId()
-          const r = await api.browserStart(requestIdRef.current, true)
-          setCaptchaImg(r.image_data_url)
-        } catch {
-          /* silencioso */
-        }
-      })()
-    }, 120_000)
-    return () => window.clearInterval(id)
-  }, [submitting, twofa, done])
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return setError('Enter a valid email address.')
-    if (password.length < 8) return setError('Password must be at least 8 characters.')
-    if (code.trim().length < 4) return setError('Enter the characters shown in the image.')
-    if (!requestIdRef.current) return setError('Captcha not available. Please reload the image.')
-    setError('')
-    setSubmitting(true)
-    try {
-      const result = await api.authStart(requestIdRef.current, email, password, code.trim())
-      if ('challenge_id' in result) {
-        setTwofa({ challengeId: result.challenge_id, code: '' })
-        onNotice('Enter the two-step verification code.')
-        return
-      }
-      // Direct login successful -> redirect to the main domain (or whichever the backend specifies).
-      setDone(true)
-      onNotice('Login successful. Redirecting…')
-      window.setTimeout(() => {
-        window.location.href = result.redirect_url && result.redirect_url.length > 0
-          ? result.redirect_url
-          : APP_ORIGIN + '/'
-      }, 600)
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message)
-        // 401 usually means the captcha expired -> reload image.
-        if (err.status === 401) void refreshCaptcha()
-      } else {
-        setError('Network error. Please try again.')
-      }
-    } finally {
-      setSubmitting(false)
-    }
-  }
-
-  const submit2fa = async (event: FormEvent) => {
-    event.preventDefault()
-    if (!twofa) return
-    const c = twofa.code.trim()
-    if (c.length < 4) return setError('Enter the 2FA code.')
-    setError('')
-    setSubmitting(true)
-    try {
-      const result = await api.authVerify(twofa.challengeId, c)
-      setDone(true)
-      onNotice('2FA verified. Redirecting…')
-      window.setTimeout(() => {
-        window.location.href = result.redirect_url || APP_ORIGIN + '/'
-      }, 600)
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Network error. Please try again.')
-    } finally {
-      setSubmitting(false)
-    }
-  }
-  void remember // the backend always ticks "remember me"; this is visual only.
-
-  return (
-    <section className="auth">
-      <div className="auth__inner">
-        <div className="auth__col">
-          <h1 className="auth__h1">Log in</h1>
-          {done ? (
-            <div className="auth__done">
-              <strong>Logged in</strong>
-              <span>Redirecting…</span>
-            </div>
-          ) : twofa ? (
-            <form className="auth__form" onSubmit={submit2fa} noValidate>
-              <p className="auth__p">Enter the two-step verification code.</p>
-              <div className="field">
-                <label htmlFor="twofa-code">2FA Code</label>
-                <input
-                  id="twofa-code"
-                  type="text"
-                  autoComplete="one-time-code"
-                  value={twofa.code}
-                  onChange={e => setTwofa({ ...twofa, code: e.target.value })}
-                />
-              </div>
-              {error && <p className="auth__error">{error}</p>}
-              <div className="auth__submitRow">
-                <button type="submit" className="hc-btn hc-btn--primary" disabled={submitting}>
-                  {submitting ? 'Verifying…' : 'Verify'}
-                </button>
-              </div>
-            </form>
-          ) : (
-            <form className="auth__form" onSubmit={submit} noValidate>
-              <div className="field">
-                <label htmlFor="login-email">Email address</label>
-                <input id="login-email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
-              </div>
-              <div className="field field--gap">
-                <label htmlFor="login-password">Password</label>
-                <input
-                  id="login-password"
-                  type="password"
-                  value={password}
-                  onChange={e => setPassword(e.target.value)}
-                  autoComplete="current-password"
-                />
-              </div>
-              <div className="field field--gap">
-                <label htmlFor="login-code">
-                  <span className="field__star">*</span> Please enter the characters shown inside the blue box
-                </label>
-                <img className="field__captcha" src={captchaImg || undefined} width={154} height={54} alt="captcha" style={{ opacity: captchaImg ? 1 : 0, display: 'block' }} />
-                <input id="login-code" className="field__short" type="text" value={code} onChange={e => setCode(e.target.value)} />
-              </div>
-              <label className="checkline">
-                <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
-                Remember me for 14 days
-              </label>
-              {error && <p className="auth__error">{error}</p>}
-              <div className="auth__submitRow">
-                <button type="submit" className="hc-btn hc-btn--primary" disabled={submitting || captchaLoading}>
-                  {submitting ? 'Logging in…' : 'Log in'}
-                </button>
-              </div>
-            </form>
-          )}
-          <div className="auth__helpers">
-            <button type="button" className="hc-btn" onClick={() => go('/password/new')}>
-              Forgot your password?
-            </button>
-            <button type="button" className="hc-btn" onClick={() => go('/confirmation/new')}>
-              Didn&rsquo;t receive confirmation instructions?
-            </button>
-            <button type="button" className="hc-btn" onClick={() => go('/support/new')}>
-              I need help recovering access to my account
-            </button>
-          </div>
-        </div>
-
-        <div className="auth__col">
-          <h2 className="auth__h2">Sign up</h2>
-          <p className="auth__p">
-            Tryst.link is one of the fastest-growing escort platforms in the world. Built by the same team behind{' '}
-            <a href="#switter" className="inline-link" onClick={e => e.preventDefault()}>Switter</a>!
-          </p>
-          <p className="auth__p auth__p--tight">Please select which type of account you&rsquo;d like to sign up for:</p>
-          <div className="auth__choices">
-            <button type="button" className="hc-btn" onClick={() => go('/sign-up')}>
-              I am a provider
-            </button>
-            <button type="button" className="hc-btn" onClick={() => go('/sign-up')}>
-              I am a client
-            </button>
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Reset password (node 24:2)                                           */
-/* ------------------------------------------------------------------ */
-function PasswordResetPage({ onNotice }: { onNotice: (m: string) => void }) {
-  const [email, setEmail] = useState('')
-  const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return setError('Please enter a valid email address.')
-    setError('')
-    setDone(true)
-    onNotice('Demo: no email is actually sent.')
-  }
-
-  return (
-    <section className="pwreset">
-      <div className="pwreset__form">
-        <h1>Password reset</h1>
-        <div className="pwreset__row">
-          <div className="pwreset__col">
-            <p className="pwreset__lead">If you have forgotten your password, you can request a password reset:</p>
-            {done ? (
-              <div className="auth__done">
-                <strong>Instructions sent (demo)</strong>
-                <span>No information has been sent or stored.</span>
-              </div>
-            ) : (
-              <form onSubmit={submit} noValidate>
-                <div className="field pwreset__field">
-                  <label htmlFor="pw-email">Email address</label>
-                  <input id="pw-email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
-                </div>
-                {error && <p className="auth__error">{error}</p>}
-                <div className="pwreset__actions">
-                  <button type="submit" className="hc-btn hc-btn--primary pwreset__submit">
-                    Send me reset password instructions
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Confirmation email help (node 24:150)                                */
-/* ------------------------------------------------------------------ */
-function ConfirmationHelpPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
-  const [email, setEmail] = useState('')
-  const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return setError('Please enter a valid email address.')
-    setError('')
-    setDone(true)
-    onNotice('Demo: no email is actually re-sent.')
-  }
-
-  return (
-    <section className="confirm">
-      <div className="confirm__inner">
-        <div className="confirm__logo" aria-hidden="true" />
-        <h1>Email confirmation help</h1>
-        <p className="confirm__p">If you didn&rsquo;t receive the confirmation email, it could be:</p>
-        <ul className="confirm__list">
-          <li>Because it was typed incorrectly or;</li>
-          <li>Your email provider blocks emails from certain services.</li>
-        </ul>
-        <p className="confirm__p confirm__p--gap">
-          If you did receive the email and the link has expired, use the button below to receive a new link.
-        </p>
-
-        {done ? (
-          <div className="auth__done">
-            <strong>Email re-sent (demo)</strong>
-            <span>No information has been sent or stored.</span>
-          </div>
-        ) : (
-          <form className="confirm__form" onSubmit={submit} noValidate>
-            <div className="field confirm__field">
-              <label htmlFor="cf-email">Email address</label>
-              <input id="cf-email" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
-            </div>
-            {error && <p className="auth__error">{error}</p>}
-            <div className="confirm__actions">
-              <button type="submit" className="hc-btn hc-btn--primary">
-                Re-send confirmation email
-              </button>
-            </div>
-          </form>
-        )}
-
-        <div className="confirm__alt">
-          <button type="button" className="hc-btn" onClick={() => go('/sign-up')}>
-            Sign up with a different email address
-          </button>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Support ticket (node 24:248)                                         */
-/* ------------------------------------------------------------------ */
-const ticketTips = [
-  ['Select an enquiry type that most closely relates to your request', ', so we know where to direct it. For example, trouble logging in? Select "Recover access to my account."'],
-  ['Don’t send more than one ticket for the same issue', '—this will automatically push your enquiry to the back of the queue and slow down response times.'],
-  ['Remember that you’re messaging a person.', ' We welcome constructive criticism, but abusive messages won’t be responded to and may result in your account being suspended.'],
-]
-
-const enquiryTypes = ['Account Access', 'Billing', 'Profile & Listings', 'Report a problem', 'Something else']
-
-function SupportTicketPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
-  const [form, setForm] = useState({ name: '', email: '', enquiry: 'Account Access' })
-  const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
-  const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
-    setForm(current => ({ ...current, [key]: event.target.value }))
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (form.name.trim().length < 2) return setError('Please enter the name you would like us to use.')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email)) return setError('Please enter a valid email address.')
-    setError('')
-    setDone(true)
-    onNotice('Demo: the ticket is not actually sent anywhere.')
-  }
-
-  return (
-    <section className="ticket">
-      <div className="ticket__inner">
-        <h1>Raise a new support ticket</h1>
-        <div className="ticket__intro">
-          <p>
-            Check out our <L>Support Centre</L> for step-by-step guides and answers to common questions, or{' '}
-            <L>Current Tryst Status</L> for some information on wait times and outages.
-          </p>
-          <p>
-            <strong>We are a small, Australia-based team—but we promise we&rsquo;ll get back to you!</strong> See our{' '}
-            <L>processing time guide</L> to find out when you can expect a reply.
-          </p>
-          <p>To get the quickest possible response:</p>
-        </div>
-
-        <div className="ticket__panel">
-          <ul className="ticket__tips">
-            {ticketTips.map(([bold, rest]) => (
-              <li key={bold}>
-                <img src={icons.info} width={16} height={16} alt="" />
-                <span>
-                  <strong>{bold}</strong>
-                  {rest}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-
-        {done ? (
-          <div className="auth__done">
-            <strong>Ticket created (demo)</strong>
-            <span>No information has been sent or saved.</span>
-            <button type="button" className="hc-btn" onClick={() => go('/login')}>
-              Back to login
-            </button>
-          </div>
-        ) : (
-          <form className="ticket__form" onSubmit={submit} noValidate>
-            <div className="field">
-              <label htmlFor="tk-name">Name</label>
-              <input id="tk-name" type="text" value={form.name} onChange={set('name')} />
-              <p className="field__note">Let us know the name you want to be addressed by. This can be your working name!</p>
-            </div>
-            <div className="field field--gap">
-              <label htmlFor="tk-email">Email</label>
-              <input id="tk-email" type="email" value={form.email} onChange={set('email')} autoComplete="email" />
-              <p className="field__note">Use your actual email address, support tickets from fake addresses will be ignored.</p>
-            </div>
-            <div className="field field--gap">
-              <label htmlFor="tk-type">Type of enquiry</label>
-              <select id="tk-type" className="ticket__select" value={form.enquiry} onChange={set('enquiry')}>
-                {enquiryTypes.map(option => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </div>
-
-            {form.enquiry === 'Account Access' && (
-              <div className="ticket__panel ticket__panel--gap">
-                <p>If you&rsquo;re unable to access your account, we can help.</p>
-                <p className="ticket__p--gap">
-                  The fastest option is recovering access yourself, where possible. Please check our guides before making a
-                  request:
-                </p>
-                <ul className="ticket__links">
-                  <li><L>Someone else has accessed my account</L></li>
-                  <li><L>I&rsquo;ve lost access to my 2-step login device and can&rsquo;t log in</L></li>
-                  <li><L>I am a client and I have lost access to my account</L></li>
-                </ul>
-              </div>
-            )}
-
-            <div className="ticket__panel ticket__panel--gap ticket__panel--center">
-              <div className="ticket__media" aria-hidden="true" />
-              <p className="ticket__h">Still can&rsquo;t log in?</p>
-              <p>Let us know what kind of account you&rsquo;re recovering so we can point you in the right direction.</p>
-              <div className="ticket__choices">
-                <button type="button" className="hc-btn hc-btn--primary hc-btn--lg" onClick={() => go('/sign-up')}>
-                  I am a provider
-                </button>
-                <button type="button" className="hc-btn hc-btn--primary hc-btn--lg" onClick={() => go('/sign-up')}>
-                  I am a client
-                </button>
-              </div>
-            </div>
-
-            {error && <p className="auth__error">{error}</p>}
-            <div className="ticket__submit">
-              <button type="submit" className="hc-btn hc-btn--primary">
-                Send ticket
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
-/* Sign up (node 1:5948)                                                */
-/* ------------------------------------------------------------------ */
-const policies = [
-  'You must be over the age of 18 and the age of majority in your jurisdiction to use Tryst.link.',
-  'You must adhere to your local laws and agree not to offer any services that are prohibited in that jurisdiction.',
-  'You must be creating an account of your own free will, free of any outside pressure, and that account must remain in your control only.',
-  'You must provide valid identification to verify your age before you can create a profile.',
-  'You must have your own contact details that you do not share with any other worker or business.',
-  'Your photos must be of you and of a high quality. This doesn’t mean they need to be professionally taken but they must be high resolution.',
-  'You must have the rights to use all photos you upload and they must be an accurate representation of yourself.',
-  'Tryst reserves the right to refuse advertising at our discretion as we endeavour to maintain a high standard of quality, image representation and integrity.',
-  'By signing up to Tryst.link you agree that you are doing so of your own free will, free of outside pressure, and that you have read and agreed to our Advertising Policy, Terms of Service, Code of Conduct, and Privacy Policy.',
-]
-
-function SignUpPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
-  const [form, setForm] = useState({ name: '', email: '', password: '', repeat: '' })
-  const [agree, setAgree] = useState(false)
-  const [error, setError] = useState('')
-  const [done, setDone] = useState(false)
-  const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
-    setForm(current => ({ ...current, [key]: event.target.value }))
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (form.name.trim().length < 2) return setError('Enter your working name.')
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email)) return setError('Enter a valid email address.')
-    if (form.password.length < 8) return setError('Password must be at least 8 characters.')
-    if (form.password !== form.repeat) return setError('Passwords do not match.')
-    if (!agree) return setError('You must accept the platform policies.')
-    setError('')
-    setDone(true)
-    onNotice('Demo: the form does not send or store any data.')
-  }
-
-  return (
-    <section className="join">
-      <div className="join__hero">
-        <img src={icons.joinHero} width={126.805} height={118} alt="" />
-        <h1>Join Tryst.link</h1>
-      </div>
-
-      <div className="join__panel">
-        <h2>Policies</h2>
-        <p className="join__lead">
-          Welcome to Tryst.link, home of the independent escort! We&rsquo;re excited that you want to join us. Before you create
-          your account there are some important things you need to agree to:
-        </p>
-        <ul className="join__list">
-          {policies.map(item => (
-            <li key={item}>{item}</li>
-          ))}
-        </ul>
-        <div className="join__warning">
-          Tryst reserves the right to refuse advertising at our discretion, as we endeavour to maintain a high standard in
-          quality, image presentation, and integrity.
-        </div>
-      </div>
-
-      <div className="join__divider" />
-
-      <div className="join__form">
-        <h2>Provider sign up</h2>
-        <div className="join__note">
-          <strong>Want to contact providers?</strong> Create a{' '}
-          <a href="#client" className="inline-link" onClick={e => e.preventDefault()}>client account</a> instead.
-        </div>
-
-        {done ? (
-          <div className="auth__done">
-            <strong>Demo account created</strong>
-            <span>No information has been sent or saved.</span>
-            <button type="button" className="hc-btn" onClick={() => go('/')}>
-              Back to home
-            </button>
-          </div>
-        ) : (
-          <form onSubmit={submit} noValidate>
-            <div className="field">
-              <label htmlFor="su-name">Working name</label>
-              <input id="su-name" type="text" value={form.name} onChange={set('name')} />
-              <p className="field__hint">
-                <span aria-hidden="true">ⓘ</span> This will be displayed on your profile. We recommend using your working name,
-                not your legal name. No locations, emojis, or symbols please.
-              </p>
-            </div>
-            <div className="field field--gap">
-              <label htmlFor="su-email">Email address</label>
-              <input id="su-email" type="email" value={form.email} onChange={set('email')} autoComplete="email" />
-              <p className="field__hint">
-                <span aria-hidden="true">ⓘ</span> This is how we will keep in touch with you. We recommend using a different
-                address for your account and profile so you&rsquo;re always sure an email is really from us.
-              </p>
-            </div>
-            <div className="field field--gap">
-              <label htmlFor="su-password">Password</label>
-              <input
-                id="su-password"
-                type="password"
-                value={form.password}
-                onChange={set('password')}
-                autoComplete="new-password"
-              />
-              <p className="field__hint">
-                <span aria-hidden="true">ⓘ</span> 8 characters minimum. Make sure to set a <strong>strong, unique</strong>{' '}
-                password to protect your account.{' '}
-                <a href="#passwords" className="inline-link" onClick={e => e.preventDefault()}>
-                  Check out our password recommendations
-                </a>{' '}
-                for tips on creating and managing good passwords.
-              </p>
-            </div>
-            <div className="field field--gap">
-              <label htmlFor="su-repeat">Repeat your password</label>
-              <input
-                id="su-repeat"
-                type="password"
-                value={form.repeat}
-                onChange={set('repeat')}
-                autoComplete="new-password"
-              />
-            </div>
-            <label className="checkline checkline--gap">
-              <input type="checkbox" checked={agree} onChange={e => setAgree(e.target.checked)} />
-              I agree to the platform policies and that I am over the age of 18 and the age of majority in my jurisdiction.
-            </label>
-            <p className="join__terms">
-              By signing up to Tryst.link you agree that you are doing so of your own free will, free of outside pressure, and
-              that you have read and agreed to our <strong>Advertising Policy</strong>, <strong>Terms of Service</strong>,{' '}
-              <strong>Code of Conduct</strong>, and <strong>Privacy Policy</strong>.
-            </p>
-            {error && <p className="auth__error">{error}</p>}
-            <div className="join__submit">
-              <button type="submit" className="hc-btn hc-btn--primary">
-                Next
-              </button>
-            </div>
-          </form>
-        )}
-      </div>
-    </section>
-  )
-}
-
-/* ------------------------------------------------------------------ */
 /* Blog (nodes 27:5226 & 27:6229) — blog sub-site skin                 */
 /* ------------------------------------------------------------------ */
 function BlogShell({
@@ -2466,35 +1846,9 @@ export default function App() {
   const [page, setPage] = useState(1)
 
   const go = useCallback((path: string) => {
-    // Cross-domain: if the path belongs to the other domain, do a full navigation.
-    const loginPath = isLoginRoute(path)
-    if (APP_MODE === 'main' && loginPath) {
-      window.location.href = loginUrl(path)
-      return
-    }
-    if (APP_MODE === 'login' && !loginPath) {
-      window.location.href = appUrl(path)
-      return
-    }
     window.history.pushState({}, '', path)
     setRoute(routeFromPath(path))
     window.scrollTo({ top: 0 })
-  }, [])
-
-  // When landing directly on a URL that belongs to the other domain,
-  // redirect to the correct domain while preserving the path.
-  useEffect(() => {
-    const path = window.location.pathname + window.location.search
-    const loginPath = isLoginRoute(window.location.pathname)
-    if (APP_MODE === 'login' && !loginPath && window.location.pathname !== '/') {
-      window.location.replace(appUrl(path))
-    } else if (APP_MODE === 'login' && window.location.pathname === '/') {
-      // On the login domain, root shows the login page.
-      window.history.replaceState({}, '', '/login')
-      setRoute({ page: 'login' })
-    } else if (APP_MODE === 'main' && loginPath) {
-      window.location.replace(loginUrl(path))
-    }
   }, [])
 
   useEffect(() => {
@@ -2509,19 +1863,9 @@ export default function App() {
 
   useEffect(() => {
     document.title =
-      route.page === 'password'
-        ? 'Request password reset | Tryst.link: Find independent escorts'
-        : route.page === 'confirmation'
-          ? 'Tryst.link: Find independent escorts'
-          : route.page === 'support'
-            ? 'New | Tryst.link: Find independent escorts'
-            : route.page === 'login'
-        ? 'Log in | Tryst.link: Find independent escorts'
-        : route.page === 'signup'
-          ? 'Join Tryst.link | Tryst.link: Find independent escorts'
-          : route.page === 'search'
-            ? 'Escorts available now | Tryst.link: Find independent escorts'
-            : 'Tryst.link - Find independent escorts'
+      route.page === 'search'
+        ? 'Escorts available now | Tryst.link: Find independent escorts'
+        : 'Tryst.link - Find independent escorts'
   }, [route])
 
   useEffect(() => {
@@ -2681,31 +2025,16 @@ export default function App() {
     main = <SexWorkFaqPage go={go} onNotice={setNotice} />
   } else if (route.page === 'beginnings') {
     main = <BeginningsPage />
-  } else if (route.page === 'password') {
-    main = <PasswordResetPage onNotice={setNotice} />
-  } else if (route.page === 'confirmation') {
-    main = <ConfirmationHelpPage go={go} onNotice={setNotice} />
-  } else if (route.page === 'support') {
-    main = <SupportTicketPage go={go} onNotice={setNotice} />
-  } else {
-    main =
-      route.page === 'signup' ? (
-        <SignUpPage key="signup" go={go} onNotice={setNotice} />
-      ) : (
-        <LoginPage key="login" go={go} onNotice={setNotice} />
-      )
   }
 
   return (
     <div className="site">
-      {!['support', 'blog', 'client-guide'].includes(route.page) && (
-        <Header go={go} minimal={route.page === 'signup'} />
+      {!['blog', 'client-guide'].includes(route.page) && (
+        <Header go={go} />
       )}
-      <main className={['support', 'blog', 'client-guide'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
-      {/* per Figma: sign-up (1:5948), confirmation help (24:150) and
-          support ticket (24:248) have no footer */}
-      {!['signup', 'confirmation', 'support', 'blog', 'client-guide'].includes(route.page) && (
-        <Footer go={go} gender={filters.gender} onChangeGender={changeGender} compact={['login', 'password'].includes(route.page)} />
+      <main className={['blog', 'client-guide'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
+      {!['blog', 'client-guide'].includes(route.page) && (
+        <Footer go={go} gender={filters.gender} onChangeGender={changeGender} />
       )}
 
       {ageState !== 'agreed' && (
