@@ -1,0 +1,24 @@
+# Dependencias
+node_modules/
+vendor/
+
+# Builds / salidas
+dist/
+build/
+out/
+*.log
+
+# Entorno / secretos
+.env
+.env.*
+!.env.example
+
+# Editores / SO
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Temporales
+*.tmp
+*.cache
