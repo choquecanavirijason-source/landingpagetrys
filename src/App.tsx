@@ -4,8 +4,6 @@ import './App.css'
 import { icons } from './icons'
 import heroArt from './assets/figma/home-hero.png'
 import heroArtWide from './assets/figma/home-hero-wide.png'
-import footerLogo from './assets/footer-logo.svg'
-import a4ProjectLogo from './assets/a4-project.svg'
 import {
   beginningsGoals,
   blogImages,
@@ -20,6 +18,7 @@ import type { BlogCard } from './pages'
 import {
   availabilityOptions,
   categories,
+  cityList,
   genderToCategory,
   profilesById,
   tagToCategory,
@@ -41,17 +40,11 @@ import {
 } from './data'
 import type { Profile } from './data'
 
-const LOGIN_URL = 'https://tryps.duckdns.org/'
-const AGE_GATE_COOKIE = 'tryst-age-ok'
-
-function hasAgeConsent() {
-  return document.cookie.split(';').some(cookie => cookie.trim() === `${AGE_GATE_COOKIE}=yes`)
-}
-
-function saveAgeConsent() {
-  const secure = window.location.protocol === 'https:' ? '; Secure' : ''
-  document.cookie = `${AGE_GATE_COOKIE}=yes; Max-Age=31536000; Path=/; SameSite=Lax${secure}`
-}
+/* In the Figma file the hero and footer logo <img> elements are empty (the
+   file was imported from the web and those images were not embedded).
+   Their exact space is reserved so the layout matches the design.
+   Set to true to show local logo placeholders. */
+const SHOW_PLACEHOLDER_LOGOS = false
 
 /* ------------------------------------------------------------------ */
 /* Routing                                                             */
@@ -95,7 +88,7 @@ type Filters = {
 
 const emptyFilters: Filters = {
   city: '',
-  distance: distanceOptions[0],
+  distance: 'within 30mi',
   gender: 'Female',
   genders: [],
   genderPicked: false,
@@ -165,7 +158,10 @@ function Header({ go, minimal = false }: { go: (path: string) => void; minimal?:
           Search
         </a>
         <div className="header__account">
-          <a href={LOGIN_URL}>Log in</a>
+          {/* Login y Sign up deshabilitados por ahora: el flujo de login lo desarrolla
+              otro colega en su propio proyecto/dominio.
+              TODO: apuntar al dominio de login en .link cuando esté listo. */}
+          <a href="/login" onClick={event => event.preventDefault()}>Log in</a>
           <span>or</span>
           <a href="/sign-up" onClick={event => event.preventDefault()}>Sign up</a>
         </div>
@@ -223,7 +219,25 @@ function SearchBar({
 }) {
   const [open, setOpen] = useState(false)
   const [citySuggestOpen, setCitySuggestOpen] = useState(false)
+  const [recentCities, setRecentCities] = useState<string[]>(() => {
+    if (typeof window === 'undefined') return []
+    try { return JSON.parse(localStorage.getItem('recentCities') || '[]') } catch { return [] }
+  })
   const active = activeFilterCount(filters)
+  const citySuggestions = useMemo(() => {
+    const q = filters.city.trim().toLowerCase()
+    if (!q) return []
+    return cityList.filter(c => c.toLowerCase().startsWith(q)).slice(0, 5)
+  }, [filters.city])
+  const pickCity = (city: string) => {
+    onChange({ city })
+    setCitySuggestOpen(false)
+    if (city && city !== 'Anywhere') {
+      const next = [city, ...recentCities.filter(c => c !== city)].slice(0, 5)
+      setRecentCities(next)
+      try { localStorage.setItem('recentCities', JSON.stringify(next)) } catch { /* ignore */ }
+    }
+  }
 
   return (
     <>
@@ -257,9 +271,29 @@ function SearchBar({
                     aria-label="Clear city"
                   >×</button>
                 )}
-                {citySuggestOpen && !filters.city && (
+                {citySuggestOpen && filters.city && citySuggestions.length > 0 && (
                   <ul className="searchbar__suggestions">
-                    <li onMouseDown={() => { onChange({ city: 'Anywhere' }); setCitySuggestOpen(false) }}>Anywhere</li>
+                    {citySuggestions.map((city, i) => (
+                      <li
+                        key={city}
+                        className={i === 0 ? 'searchbar__suggestions-item--first' : undefined}
+                        onMouseDown={() => pickCity(city)}
+                      >
+                        {city}
+                      </li>
+                    ))}
+                    <li onMouseDown={() => pickCity('Anywhere')}>Anywhere</li>
+                  </ul>
+                )}
+                {citySuggestOpen && !filters.city && (
+                  <ul className="searchbar__suggestions searchbar__suggestions--recent">
+                    {recentCities.length > 0 && (
+                      <li className="searchbar__suggestions-header">Recent locations</li>
+                    )}
+                    {recentCities.map(city => (
+                      <li key={city} onMouseDown={() => pickCity(city)}>{city}</li>
+                    ))}
+                    <li onMouseDown={() => pickCity('Anywhere')}>Anywhere</li>
                   </ul>
                 )}
                 <span className="searchbar__divider" />
@@ -609,6 +643,58 @@ function ResultCard({
   )
 }
 
+function PagerDropdown({ page, pages, onPage }: { page: number; pages: number; onPage: (n: number) => void }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDocClick = (event: MouseEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) setOpen(false)
+    }
+    const onEsc = (event: KeyboardEvent) => { if (event.key === 'Escape') setOpen(false) }
+    document.addEventListener('mousedown', onDocClick)
+    document.addEventListener('keydown', onEsc)
+    return () => {
+      document.removeEventListener('mousedown', onDocClick)
+      document.removeEventListener('keydown', onEsc)
+    }
+  }, [open])
+  const label = (n: number) => n === 1 ? 'First page' : n === pages ? 'Last page' : `Page ${n} of ${pages}`
+  const items: number[] = [1]
+  for (let n = page + 1; n <= page + 5 && n < pages; n += 1) items.push(n)
+  if (pages > 1) items.push(pages)
+  const unique = Array.from(new Set(items))
+  return (
+    <div className="pager-pill pager-pill--first page-chooser" ref={rootRef}>
+      <button
+        type="button"
+        className="page-chooser__toggle"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen(value => !value)}
+      >
+        <span className="page-chooser__label">{label(page)}</span>
+        <span className="page-chooser__chevron" aria-hidden="true" />
+      </button>
+      {open && (
+        <ul className="page-chooser__menu" role="listbox">
+          {unique.map(n => (
+            <li key={n} role="option" aria-selected={n === page}>
+              <button
+                type="button"
+                className={`page-chooser__item${n === page ? ' page-chooser__item--active' : ''}`}
+                onClick={() => { onPage(n); setOpen(false) }}
+              >
+                {label(n)}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
 function ResultsPage({
   title: _title,
   items,
@@ -667,6 +753,19 @@ function ResultsPage({
           </div>
         ) : (
           <>
+            <div className="rlist__pager rlist__pager--top">
+              <div className="rlist__pager-inner">
+                <PagerDropdown page={page} pages={pages} onPage={onPage} />
+                <button
+                  type="button"
+                  className="pager-pill pager-pill--next"
+                  disabled={page >= pages}
+                  onClick={() => onPage(page + 1)}
+                >
+                  Next ›
+                </button>
+              </div>
+            </div>
             <div className="rlist__body">
               <div className="rgrid">
                 {items.map(profile => (
@@ -683,21 +782,14 @@ function ResultsPage({
             </div>
             <div className="rlist__pager">
               <div className="rlist__pager-inner">
-                <button
-                  type="button"
-                  className="pager-pill pager-pill--first"
-                  disabled={page === 1}
-                  onClick={() => onPage(1)}
-                >
-                  First page
-                </button>
+                <PagerDropdown page={page} pages={pages} onPage={onPage} />
                 <button
                   type="button"
                   className="pager-pill pager-pill--next"
                   disabled={page >= pages}
                   onClick={() => onPage(page + 1)}
                 >
-                  Next
+                  Next ›
                 </button>
               </div>
             </div>
@@ -1160,7 +1252,8 @@ function Footer({
 }) {
   const linkTarget: Record<string, string> = {
     Home: '/',
-    Login: LOGIN_URL,
+    // 'Sign Up' y 'Login' deshabilitados por ahora: el login lo hace otro colega.
+    // Sin destino => no redirigen. TODO: apuntar al dominio de login en .link.
     Locations: '/search',
     'All Escorts': '/search',
     Blog: '/blog',
@@ -1174,8 +1267,7 @@ function Footer({
         <div className="footer__top">
           <div className="footer__brand">
             <div className="footer__logos">
-              <img src={footerLogo} alt="Tryst.link" />
-              <img src={a4ProjectLogo} alt="Assembly Four Project" />
+              {SHOW_PLACEHOLDER_LOGOS && <img src={icons.logoBig} alt="Tryst.link" />}
             </div>
             {!compact && (
             <div className="footer__prefs">
@@ -1202,26 +1294,19 @@ function Footer({
               <nav className="footer__nav" key={group.title}>
                 <h3>{group.title}</h3>
                 <ul>
-                  {group.items.map(item => {
-                    const target = linkTarget[item]
-                    return (
-                      <li key={item}>
-                        <a
-                          href={target ?? '#'}
-                          onClick={event => {
-                            if (!target) {
-                              event.preventDefault()
-                            } else if (target.startsWith('/')) {
-                              event.preventDefault()
-                              go(target)
-                            }
-                          }}
-                        >
-                          {item}
-                        </a>
-                      </li>
-                    )
-                  })}
+                  {group.items.map(item => (
+                    <li key={item}>
+                      <a
+                        href={linkTarget[item] ?? '#'}
+                        onClick={event => {
+                          event.preventDefault()
+                          if (linkTarget[item]) go(linkTarget[item])
+                        }}
+                      >
+                        {item}
+                      </a>
+                    </li>
+                  ))}
                 </ul>
               </nav>
             ))}
@@ -1353,7 +1438,8 @@ function ProfilePage({
 }) {
   const galleryRef = useRef<HTMLDivElement>(null)
   const [activeSection, setActiveSection] = useState('')
-  const photoCount = Number(profile.photos) || 1
+  const galleryUrls = profile.photoUrls && profile.photoUrls.length > 0 ? profile.photoUrls : null
+  const photoCount = galleryUrls ? galleryUrls.length : (Number(profile.photos) || 1)
   const mainPhoto = photoFor(profile)
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const categoryToGender: Record<string, string> = { Escort: 'Woman', Massage: 'Woman', BDSM: 'Woman' }
@@ -1436,9 +1522,9 @@ function ProfilePage({
         <div className="profile__gallery-wrap">
           <button type="button" className="profile__gallery-arrow profile__gallery-arrow--left" onClick={() => scrollGallery(-1)} aria-label="Scroll left">&lsaquo;</button>
           <div className="profile__gallery" ref={galleryRef}>
-            {Array.from({ length: Math.min(photoCount, 8) }).map((_, i) => (
+            {Array.from({ length: Math.min(photoCount, 20) }).map((_, i) => (
               <div className="profile__gallery-item" key={i}>
-                <img src={mainPhoto} alt={`${profile.name} photo ${i + 1}`} />
+                <img src={galleryUrls ? galleryUrls[i] : mainPhoto} alt={`${profile.name} photo ${i + 1}`} />
               </div>
             ))}
           </div>
@@ -1844,7 +1930,7 @@ function BeginningsPage() {
 export default function App() {
   const [route, setRoute] = useState<Route>(() => routeFromPath(window.location.pathname))
   const [ageState, setAgeState] = useState<'pending' | 'agreed' | 'declined'>(() =>
-    hasAgeConsent() ? 'agreed' : 'pending',
+    sessionStorage.getItem('tryst-age-ok') === 'yes' ? 'agreed' : 'pending',
   )
   const [filters, setFilters] = useState<Filters>(emptyFilters)
   const [saved, setSaved] = useState<number[]>(() => {
@@ -1919,7 +2005,7 @@ export default function App() {
 
   const changeGender = () => {
     setAgeState('agreed')
-    saveAgeConsent()
+    sessionStorage.setItem('tryst-age-ok', 'yes')
     go('/search')
     window.setTimeout(() => document.querySelector<HTMLElement>('.inline-checkbutton__input')?.focus(), 60)
   }
@@ -2054,7 +2140,7 @@ export default function App() {
           gender={filters.gender}
           declined={ageState === 'declined'}
           onAgree={() => {
-            saveAgeConsent()
+            sessionStorage.setItem('tryst-age-ok', 'yes')
             setAgeState('agreed')
           }}
           onDecline={() => setAgeState('declined')}

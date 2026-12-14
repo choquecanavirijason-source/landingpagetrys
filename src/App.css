@@ -311,10 +311,13 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   color: var(--header-text);
 }
 
-.header__account a {
+.header__account a,
+.header__account a:link,
+.header__account a:visited {
   padding: 0 6.4px;
   line-height: 24px;
   font-weight: 500;
+  color: var(--header-text);
 }
 
 .header__account span {
@@ -357,16 +360,17 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 
 .hero h1 {
   font-family: var(--head);
-  font-weight: 500;
+  font-weight: 700;
   font-size: 48px;
   line-height: 53.053px;
-  color: var(--red-bright);
+  color: var(--red);
   text-align: center;
 }
 
 .hero__sub {
   height: 56px;
   padding: 16px 0;
+  margin-bottom: 32px;
   width: 1290px;
   display: flex;
   justify-content: center;
@@ -377,6 +381,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   line-height: 24px;
   letter-spacing: -0.4395px;
   color: var(--muted);
+  font-weight: 500;
   text-align: center;
 }
 
@@ -412,6 +417,12 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   box-shadow: 0 0 14px 0 #e3e4e5;
   background: transparent;
   position: relative;
+  transition: border-color 0.15s ease-in-out;
+}
+
+.searchbar__place:hover,
+.searchbar__place:focus-within {
+  border-color: var(--muted);
 }
 
 .searchbar__suggestions {
@@ -424,7 +435,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   list-style: none;
   background: #fff;
   border: 1px solid var(--muted-soft);
-  border-top: 0;
+  border-top: 1px solid var(--line);
   border-radius: 0 0 18px 18px;
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.08);
   z-index: 10;
@@ -433,6 +444,7 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 .searchbar__suggestions li {
   padding: 12px 52px;
   font-family: var(--head);
+  font-weight: 600;
   font-size: 16px;
   color: var(--muted);
   cursor: pointer;
@@ -440,6 +452,27 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 
 .searchbar__suggestions li:hover {
   background: #f5f5f5;
+}
+
+.searchbar__suggestions .searchbar__suggestions-item--first,
+.searchbar__suggestions .searchbar__suggestions-item--first:hover {
+  background: #6b7f98;
+  color: #ffffff;
+}
+
+.searchbar__suggestions-header {
+  padding: 16px 52px 8px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-soft) !important;
+  cursor: default !important;
+  pointer-events: none;
+}
+
+.searchbar__suggestions-header:hover {
+  background: transparent !important;
 }
 
 .searchbar__pin {
@@ -460,9 +493,15 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   border-radius: 18px 0 0 18px;
   font-family: var(--head);
   font-size: 18px;
+  font-weight: 400;
   line-height: normal;
-  color: var(--ink);
+  color: var(--muted);
   outline: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  appearance: none;
+  -webkit-appearance: none;
 }
 
 .searchbar__input::placeholder {
@@ -1240,9 +1279,100 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   width: 72px;
 }
 
+.pager-pill:not(:disabled):hover {
+  background-color: var(--red);
+  color: #ffffff;
+}
+
 .pager-pill:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+/* Top pager "First page" pill is permanently red (no hover change) */
+.rlist__pager--top .pager-pill--first,
+.rlist__pager--top .pager-pill--first:hover {
+  background-color: var(--red);
+  color: #ffffff;
+}
+
+/* page-chooser: custom dropdown (button + ul) with the compañero's look */
+.page-chooser {
+  padding: 0;
+  overflow: visible;
+}
+
+.page-chooser__toggle {
+  width: 100%;
+  height: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+
+.page-chooser__label {
+  color: inherit;
+}
+
+.page-chooser__chevron {
+  width: 11px;
+  height: 7px;
+  display: inline-block;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='15' viewBox='0 0 24 15'><rect width='2.99225' height='16.8996' rx='1.49613' transform='matrix(-0.707107 0.707107 0.707107 0.707107 2.11572 0)' fill='%23EA3E46'/><rect width='2.99225' height='16.8996' rx='1.49613' transform='matrix(-0.707107 -0.707107 -0.707107 0.707107 24 2.11523)' fill='%23EA3E46'/></svg>");
+  background-repeat: no-repeat;
+  background-size: 11px auto;
+  background-position: center;
+}
+
+.pager-pill:not(:disabled):hover .page-chooser__chevron,
+.rlist__pager--top .page-chooser__chevron {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='24' height='15' viewBox='0 0 24 15'><rect width='2.99225' height='16.8996' rx='1.49613' transform='matrix(-0.707107 0.707107 0.707107 0.707107 2.11572 0)' fill='%23ffffff'/><rect width='2.99225' height='16.8996' rx='1.49613' transform='matrix(-0.707107 -0.707107 -0.707107 0.707107 24 2.11523)' fill='%23ffffff'/></svg>");
+}
+
+.page-chooser__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--red);
+  border-radius: 0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  z-index: 20;
+  min-width: 160px;
+}
+
+.page-chooser__item {
+  width: 100%;
+  padding: 10px 16px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font-family: var(--head);
+  font-weight: 700;
+  font-size: 13px;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+  text-align: center;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.page-chooser__item:hover,
+.page-chooser__item--active {
+  background: var(--red-bright);
 }
 
 .rlist__empty {
@@ -2036,19 +2166,11 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   height: 72px;
   display: flex;
   align-items: center;
-  gap: 12px;
 }
 
 .footer__logos img {
+  height: 40px;
   width: auto;
-}
-
-.footer__logos img:first-child {
-  height: 70px;
-}
-
-.footer__logos img:last-child {
-  height: 38px;
 }
 
 .footer__prefs {
@@ -4324,20 +4446,6 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   .duo--tall .duo__cta,
   .duo--short .duo__cta {
     padding-top: 32px;
-  }
-}
-
-@media (max-width: 575px) {
-  .footer__logos {
-    gap: 8px;
-  }
-
-  .footer__logos img:first-child {
-    height: 48px;
-  }
-
-  .footer__logos img:last-child {
-    height: 26px;
   }
 }
 
