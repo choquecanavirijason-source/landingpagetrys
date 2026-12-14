@@ -1,0 +1,105 @@
+:root {
+  /* Colours taken directly from the Figma file */
+  --ink: #26313c;
+  --ink-dark: #1b1f29;
+  --ink-deep: #1e2c4c;
+  --muted: #5d738d;
+  --muted-soft: #a1aebd;
+  --placeholder: #aeb9c6;
+  --red: #d7282f;
+  --red-bright: #ea3e46;
+  --pink: #fd4a5c;
+  --red-tint: #feebed;
+  --tint: #f4f6f8;
+  --line: #d6dde5;
+  --line-dark: #3b4556;
+  --paper: #f7f9fb;
+  --green: #8cd867;
+  --header-bg: #2a252d;
+  --header-line: #495057;
+  --header-text: #ced4da;
+  --footer-head: #879ab0;
+
+  --sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --head: 'Cabin', var(--sans);
+  --helv: 'Helvetica Neue', var(--sans);
+  --rubik: 'Rubik', var(--sans);
+
+  color-scheme: light;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background: #ffffff;
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p,
+figure,
+blockquote,
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+}
+
+ul,
+ol {
+  list-style: none;
+}
+
+img,
+svg {
+  display: block;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--red-bright);
+  outline-offset: 2px;
+}
+body{margin:0;min-width:320px}
+button,input{font:inherit}
