@@ -13,8 +13,9 @@ import {
   clientPosts,
   faqVideos,
   sexWorkFaq,
+  docPages,
 } from './pages'
-import type { BlogCard } from './pages'
+import type { BlogCard, DocBlock } from './pages'
 import {
   availabilityOptions,
   categories,
@@ -53,8 +54,10 @@ type Route = {
   page:
     | 'home' | 'search' | 'profile'
     | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings'
+    | 'doc' | 'support'
   profileId?: number
   category?: string
+  docSlug?: string
 }
 
 function routeFromPath(path: string): Route {
@@ -67,6 +70,9 @@ function routeFromPath(path: string): Route {
   const searchMatch = path.match(/^\/search\/([a-z0-9-]+)/)
   if (searchMatch) return { page: 'search', category: searchMatch[1] }
   if (path.startsWith('/search')) return { page: 'search' }
+  if (path.startsWith('/support')) return { page: 'support' }
+  const docMatch = path.match(/^\/p\/([a-z0-9-]+)/)
+  if (docMatch && docPages[docMatch[1]]) return { page: 'doc', docSlug: docMatch[1] }
   return { page: 'home' }
 }
 
@@ -1259,6 +1265,22 @@ function Footer({
     Blog: '/blog',
     'Sex Work FAQ': '/sex-work-faq',
     About: '/about/beginnings',
+    /* páginas de texto portadas del Figma */
+    'Legal Notices': '/p/legal-notices',
+    'Memberships & Pricing': '/p/memberships',
+    'Tryst.link FAQ': '/p/tryst-faq',
+    'TLC Donation Matching': '/p/tlc-donation',
+    'Escort Terms': '/p/escort-terms',
+    Privacy: '/p/privacy',
+    Terms: '/p/terms',
+    'Anti-Exploitation Policy': '/p/anti-exploitation',
+    Social: '/p/social',
+    'Tryst Status': '/p/tryst-status',
+    'Help / Support': '/support/new',
+    /* sin pantalla propia en el Figma: van a la más cercana que sí existe */
+    'Backpage Alternatives': '/search',
+    Resources: '/sex-work-faq',
+    '#AcceptanceMatters': '/blog',
   }
 
   return (
@@ -1925,6 +1947,175 @@ function BeginningsPage() {
 }
 
 /* ------------------------------------------------------------------ */
+const ticketTips = [
+  ['Select an enquiry type that most closely relates to your request', ', so we know where to direct it. For example, trouble logging in? Select “Recover access to my account.”'],
+  ['Don’t send more than one ticket for the same issue', '—this will automatically push your enquiry to the back of the queue and slow down response times.'],
+  ['Remember that you’re messaging a person.', ' We welcome constructive criticism, but abusive messages won’t be responded to and may result in your account being suspended.'],
+]
+
+const enquiryTypes = ['Account Access', 'Billing', 'Profile & Listings', 'Report a problem', 'Something else']
+
+function SupportTicketPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
+  const [form, setForm] = useState({ name: '', email: '', enquiry: 'Account Access' })
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+  const set = (key: keyof typeof form) => (event: { target: { value: string } }) =>
+    setForm(current => ({ ...current, [key]: event.target.value }))
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    if (form.name.trim().length < 2) return setError('Escribe el nombre con el que quieres que te llamemos.')
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email)) return setError('Introduce un correo electrónico válido.')
+    setError('')
+    setDone(true)
+    onNotice('Demostración: el ticket no se envía a ningún sitio.')
+  }
+
+  return (
+    <section className="ticket">
+      <div className="ticket__inner">
+        <h1>Raise a new support ticket</h1>
+        <div className="ticket__intro">
+          <p>
+            Check out our <L>Support Centre</L> for step-by-step guides and answers to common questions, or{' '}
+            <L>Current Tryst Status</L> for some information on wait times and outages.
+          </p>
+          <p>
+            <strong>We are a small, Australia-based team—but we promise we&rsquo;ll get back to you!</strong> See our{' '}
+            <L>processing time guide</L> to find out when you can expect a reply.
+          </p>
+          <p>To get the quickest possible response:</p>
+        </div>
+
+        <div className="ticket__panel">
+          <ul className="ticket__tips">
+            {ticketTips.map(([bold, rest]) => (
+              <li key={bold}>
+                <img src={icons.info} width={16} height={16} alt="" />
+                <span>
+                  <strong>{bold}</strong>
+                  {rest}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {done ? (
+          <div className="auth__done">
+            <strong>Ticket creado (demostración)</strong>
+            <span>No se ha enviado ni guardado ninguna información.</span>
+            <button type="button" className="hc-btn" onClick={() => go('/login')}>
+              Volver al acceso
+            </button>
+          </div>
+        ) : (
+          <form className="ticket__form" onSubmit={submit} noValidate>
+            <div className="field">
+              <label htmlFor="tk-name">Name</label>
+              <input id="tk-name" type="text" value={form.name} onChange={set('name')} />
+              <p className="field__note">Let us know the name you want to be addressed by. This can be your working name!</p>
+            </div>
+            <div className="field field--gap">
+              <label htmlFor="tk-email">Email</label>
+              <input id="tk-email" type="email" value={form.email} onChange={set('email')} autoComplete="email" />
+              <p className="field__note">Use your actual email address, support tickets from fake addresses will be ignored.</p>
+            </div>
+            <div className="field field--gap">
+              <label htmlFor="tk-type">Type of enquiry</label>
+              <select id="tk-type" className="ticket__select" value={form.enquiry} onChange={set('enquiry')}>
+                {enquiryTypes.map(option => (
+                  <option key={option}>{option}</option>
+                ))}
+              </select>
+            </div>
+
+            {form.enquiry === 'Account Access' && (
+              <div className="ticket__panel ticket__panel--gap">
+                <p>If you&rsquo;re unable to access your account, we can help.</p>
+                <p className="ticket__p--gap">
+                  The fastest option is recovering access yourself, where possible. Please check our guides before making a
+                  request:
+                </p>
+                <ul className="ticket__links">
+                  <li><L>Someone else has accessed my account</L></li>
+                  <li><L>I&rsquo;ve lost access to my 2-step login device and can&rsquo;t log in</L></li>
+                  <li><L>I am a client and I have lost access to my account</L></li>
+                </ul>
+              </div>
+            )}
+
+            <div className="ticket__panel ticket__panel--gap ticket__panel--center">
+              <div className="ticket__media" aria-hidden="true" />
+              <p className="ticket__h">Still can&rsquo;t log in?</p>
+              <p>Let us know what kind of account you&rsquo;re recovering so we can point you in the right direction.</p>
+              <div className="ticket__choices">
+                <button type="button" className="hc-btn hc-btn--primary hc-btn--lg" onClick={() => go('/sign-up')}>
+                  I am a provider
+                </button>
+                <button type="button" className="hc-btn hc-btn--primary hc-btn--lg" onClick={() => go('/sign-up')}>
+                  I am a client
+                </button>
+              </div>
+            </div>
+
+            {error && <p className="auth__error">{error}</p>}
+            <div className="ticket__submit">
+              <button type="submit" className="hc-btn hc-btn--primary">
+                Send ticket
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+    </section>
+  )
+}
+
+
+/* Páginas de texto (Legal Notices, Terms, Privacy…)                    */
+/* Plantilla tomada del node 2:2410: banda tintada con el título y una  */
+/* columna de 850 px con el cuerpo.                                     */
+/* ------------------------------------------------------------------ */
+function docText(block: DocBlock) {
+  if (!block.link || !block.t.includes(block.link)) return block.t
+  const [before, ...rest] = block.t.split(block.link)
+  return (
+    <>
+      {before}
+      <L>{block.link}</L>
+      {rest.join(block.link)}
+    </>
+  )
+}
+
+function DocPage({ title, blocks }: { title: string; blocks: DocBlock[] }) {
+  return (
+    <>
+      <section className="docpage__head">
+        <h1>{title}</h1>
+      </section>
+      <section className="docpage">
+        <div className="docpage__body">
+          {blocks.map((block, i) => {
+            if (block.k === 'h2') return <h2 key={i}>{block.t}</h2>
+            if (block.k === 'h3') return <h3 key={i}>{block.t}</h3>
+            if (block.k === 'li') return (
+              <ul key={i}>
+                <li>{docText(block)}</li>
+              </ul>
+            )
+            return <p key={i}>{docText(block)}</p>
+          })}
+        </div>
+      </section>
+    </>
+  )
+}
+
+
+
+/* ------------------------------------------------------------------ */
 /* Application                                                         */
 /* ------------------------------------------------------------------ */
 export default function App() {
@@ -2123,6 +2314,11 @@ export default function App() {
     main = <SexWorkFaqPage go={go} onNotice={setNotice} />
   } else if (route.page === 'beginnings') {
     main = <BeginningsPage />
+  } else if (route.page === 'support') {
+    main = <SupportTicketPage go={go} onNotice={setNotice} />
+  } else if (route.page === 'doc') {
+    const doc = route.docSlug ? docPages[route.docSlug] : undefined
+    if (doc) main = <DocPage title={doc.title} blocks={doc.blocks} />
   }
 
   return (

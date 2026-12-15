@@ -4642,3 +4642,88 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
     display: none;
   }
 }
+
+/* =========================================================================
+   Páginas de texto (plantilla del node 2:2410)
+   ========================================================================= */
+.docpage__head {
+  background: var(--tint);
+  padding: 96px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.docpage__head h1 {
+  width: 880px;
+  max-width: 100%;
+  padding: 0 15px;
+  font-family: var(--head);
+  font-weight: 300;
+  font-size: 56px;
+  line-height: 67.2px;
+  color: var(--ink);
+  text-align: center;
+}
+
+.docpage {
+  padding: 48px 0;
+  display: flex;
+  justify-content: center;
+}
+
+.docpage__body {
+  width: 880px;
+  max-width: 100%;
+  padding: 0 15px;
+}
+
+.docpage__body p {
+  font-size: 16px;
+  line-height: 25.6px;
+  letter-spacing: -0.3125px;
+  color: var(--ink);
+}
+
+.docpage__body h2 {
+  margin-top: 24px;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--tint);
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 32px;
+  line-height: 38.4px;
+  color: var(--ink);
+}
+
+.docpage__body h3 {
+  margin-top: 24px;
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 28px;
+  line-height: 33.6px;
+  color: var(--ink);
+}
+
+.docpage__body h2 + p,
+.docpage__body h3 + p,
+.docpage__body p + p {
+  padding-top: 16px;
+}
+
+.docpage__body ul {
+  padding: 16px 0 0 32px;
+  list-style: disc;
+}
+
+.docpage__body li {
+  list-style: disc;
+  font-size: 16px;
+  line-height: 25.6px;
+  letter-spacing: -0.3125px;
+  color: var(--ink);
+}
+
+.docpage__body ul + ul {
+  padding-top: 0;
+}
+
