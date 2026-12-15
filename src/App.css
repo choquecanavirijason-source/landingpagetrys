@@ -4727,3 +4727,48 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   padding-top: 0;
 }
 
+
+/* =========================================================================
+   Políticas de la ficha (nodes 31:7808 … 31:24121)
+   ========================================================================= */
+.profile__policies {
+  padding-top: 32px;
+}
+
+.profile__policies h2 {
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--red);
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 28.8px;
+  color: var(--ink);
+}
+
+.profile__policies-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+  align-items: start;
+}
+
+.profile__policy {
+  padding: 16px;
+  background: var(--tint);
+  border-radius: 4px;
+}
+
+.profile__policy h3 {
+  font-weight: 700;
+  font-size: 12.8px;
+  line-height: 19.2px;
+  color: var(--ink);
+}
+
+.profile__policy p {
+  padding-top: 8px;
+  font-size: 14px;
+  line-height: 22.4px;
+  color: var(--ink);
+}

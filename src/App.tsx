@@ -16,6 +16,7 @@ import {
   docPages,
 } from './pages'
 import type { BlogCard, DocBlock } from './pages'
+import { fullProfileById } from './profiles-full'
 import {
   availabilityOptions,
   categories,
@@ -1622,6 +1623,21 @@ function ProfilePage({
             </div>
           </div>
         )}
+
+        {/* Políticas: nodes 31:7808 … 31:24121 del Figma */}
+        {fullProfileById[profile.id]?.policies.length ? (
+          <div className="profile__policies">
+            <h2>Policies</h2>
+            <div className="profile__policies-grid">
+              {fullProfileById[profile.id].policies.map(x => (
+                <div className="profile__policy" key={x.k}>
+                  <h3>{x.k}</h3>
+                  <p>{x.v}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {/* Contact */}
         <div className="profile__contact-section" id="profile-contact">
