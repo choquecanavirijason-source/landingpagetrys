@@ -21,6 +21,7 @@ import {
   cityList,
   genderToCategory,
   profilesById,
+  profilesByHref,
   tagToCategory,
   blogPosts,
   bookingTips,
@@ -54,6 +55,7 @@ type Route = {
     | 'home' | 'search' | 'profile'
     | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings'
   profileId?: number
+  profileHref?: string
   category?: string
   pageNumber?: number
 }
@@ -65,6 +67,8 @@ function routeFromPath(path: string): Route {
   const pageNumber = Number(params.get('page')) || undefined
   const profileMatch = pathname.match(/^\/profile\/(\d+)/)
   if (profileMatch) return { page: 'profile', profileId: Number(profileMatch[1]) }
+  const slugMatch = pathname.match(/^\/(escort|online|massage|bdsm|duo)\/[^/?#]+/i)
+  if (slugMatch) return { page: 'profile', profileHref: pathname }
   if (pathname.startsWith('/blog/client-resources')) return { page: 'client-guide' }
   if (pathname.startsWith('/blog')) return { page: 'blog' }
   if (pathname.startsWith('/sex-work-faq')) return { page: 'sex-work-faq' }
@@ -651,7 +655,7 @@ function Card({
     <article className="card">
       <a
         className="card__photo"
-        href={`/profile/${profile.id}`}
+        href={profile.href || `/profile/${profile.id}`}
         aria-label={`View ${profile.name}'s profile`}
         onClick={event => {
           event.preventDefault()
@@ -807,7 +811,7 @@ function ResultCard({
     <article className="rcard">
       <div className="rcard__media">
         <a
-          href={`/profile/${profile.id}`}
+          href={profile.href || `/profile/${profile.id}`}
           aria-label={`View ${profile.name}'s profile`}
           onClick={event => {
             event.preventDefault()
@@ -2278,6 +2282,11 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
+  const openProfileId = useCallback((id: number) => {
+    const p = profilesById.get(id)
+    go(p?.href || `/profile/${id}`)
+  }, [go])
+
   useEffect(() => {
     localStorage.setItem('tryst-saved', JSON.stringify(saved))
   }, [saved])
@@ -2333,7 +2342,9 @@ export default function App() {
     window.setTimeout(() => document.querySelector<HTMLElement>('.inline-checkbutton__input')?.focus(), 60)
   }
 
-  const profile = (route.profileId ? profilesById.get(route.profileId) : undefined) ?? profiles[0]
+  const profile = (route.profileHref ? profilesByHref.get(route.profileHref) : undefined)
+    ?? (route.profileId ? profilesById.get(route.profileId) : undefined)
+    ?? profiles[0]
   const perPage = 24
   const realPages = Math.max(1, Math.ceil(results.length / perPage))
   // `pages` kept as the real page total for callers outside the /search view
@@ -2363,7 +2374,7 @@ export default function App() {
           items={profiles.slice(0, 12)}
           saved={saved}
           onToggleSave={toggleSave}
-          onOpen={id => go(`/profile/${id}`)}
+          onOpen={openProfileId}
           onSeeAll={() => go('/search/more-available')}
         />
         <div className="spacer-41" />
@@ -2372,7 +2383,7 @@ export default function App() {
           items={recentlyActive}
           saved={saved}
           onToggleSave={toggleSave}
-          onOpen={id => go(`/profile/${id}`)}
+          onOpen={openProfileId}
           onSeeAll={() => go('/search/more-recent')}
           spaced
         />
@@ -2418,7 +2429,7 @@ export default function App() {
         }}
         saved={saved}
         onToggleSave={toggleSave}
-        onOpen={id => go(`/profile/${id}`)}
+        onOpen={openProfileId}
         onPage={next => {
           setPage(next)
           const base = route.category ? `/search/${route.category}` : '/search'
@@ -2444,7 +2455,7 @@ export default function App() {
         allProfiles={results.length > 0 ? results : profiles}
         savedIds={saved}
         onToggleSaveId={toggleSave}
-        onOpenProfile={id => go(`/profile/${id}`)}
+        onOpenProfile={openProfileId}
       />
     )
   } else if (route.page === 'blog') {

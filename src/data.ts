@@ -28,6 +28,7 @@ export type Profile = {
   socialLinks?: { platform: string; handle: string }[]
   photoUrl?: string
   photoUrls?: string[]
+  href?: string
 }
 
 /* Real profiles scraped from tryst.link — loaded via native JSON import */
@@ -97,6 +98,11 @@ export const profilesById: Map<number, Profile> = new Map([
   ...profiles.map(p => [p.id, p] as [number, Profile]),
   ...Object.values(categories).flatMap(c => c.profiles.map(p => [p.id, p] as [number, Profile])),
 ])
+
+/* global index to open any profile by its tryst href (e.g. "/escort/samanthasharky") */
+export const profilesByHref: Map<string, Profile> = new Map(
+  profiles.filter(p => p.href).map(p => [p.href!, p] as [string, Profile]),
+)
 
 /* 621 cropped photos from the Figma grids */
 const peopleUrls = Object.entries(
