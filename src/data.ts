@@ -186,9 +186,9 @@ export const interviews = [
     excerpt: 'In our sex worker interview series "A Tryst With..." we speak with Vancouver escort Joni Celeste about care work, lapsed Catholicism, and liberation through enthusiastically embracing our desires!',
     image: 'https://tryst-blog-assets.a4cdn.org/2026/10/A_Tryst_With_Vancouver_Escort_Joni_Celeste_header.png',
   },
-  { title: 'A Tryst With Oakland Domme Mistress Ritual', author: 'Misty Wren', excerpt: '', image: 'https://tryst-blog-assets.a4cdn.org/2026/09/A_Tryst_With_Oakland_Domme_Mistress_Ritual_header.png' },
-  { title: 'A Tryst With San Francisco Mistress Blaze', author: 'Misty Wren', excerpt: '', image: 'https://tryst-blog-assets.a4cdn.org/2026/08/A_Tryst_With_San_Francisco_Mistress_Blaze_header.png' },
-  { title: 'A Tryst With New York Dominatrix Domina Delphi', author: 'Misty Wren', excerpt: '', image: 'https://tryst-blog-assets.a4cdn.org/2026/08/A_Tryst_With_Brooklyn_Dominatrix_Delphi_header.png' },
+  { title: 'A Tryst With Oakland Domme Mistress Ritual', author: 'Misty Wren', excerpt: 'Come behind the scenes with Oakland Domme Mistress Ritual in our interview series "A Tryst With..." — talking commanding space, sub relationships, and being a \'Heavy Metal Love Witch.\'', image: 'https://tryst-blog-assets.a4cdn.org/2026/09/A_Tryst_With_Oakland_Domme_Mistress_Ritual_header.png' },
+  { title: 'A Tryst With San Francisco Mistress Blaze', author: 'Misty Wren', excerpt: 'In our sex worker interview series "A Tryst With", we chat with San Francisco\'s Mistress Blaze about organic connection, bringing your whole self to BDSM, and offering an "omakase" experience.', image: 'https://tryst-blog-assets.a4cdn.org/2026/08/A_Tryst_With_San_Francisco_Mistress_Blaze_header.png' },
+  { title: 'A Tryst With New York Dominatrix Domina Delphi', author: 'Misty Wren', excerpt: 'In our sex worker interview series, "A Tryst With", we\'re joined by New York Dominatrix Domina Delphi to discuss community nourishment, fashion, and bringing people to a "transcendental" place.', image: 'https://tryst-blog-assets.a4cdn.org/2026/08/A_Tryst_With_Brooklyn_Dominatrix_Delphi_header.png' },
 ]
 
 export const blogPosts = [
@@ -206,9 +206,9 @@ export const blogPosts = [
     excerpt: 'Alyssa Aparicio urges sex workers to march on in the face of deplatforming and whorephobia, and celebrates the visual love letters and stripper aesthetics that only community can create.',
     image: 'https://tryst-blog-assets.a4cdn.org/2026/10/261005_Finally-_Not_Cosplay-.png',
   },
-  { tag: 'Interviews', title: 'A Tryst With New York Domme Dahlia Damoiselle', author: 'Misty Wren', excerpt: '', image: 'https://tryst-blog-assets.a4cdn.org/2026/11/A-Tryst-With-New-York-BDSM-Practitioner-Dahlia-Damoiselle.png' },
-  { tag: 'Reviews', title: 'Whoreview: Dancing to the Stormwater and other cautionary tales from my cunt', author: 'empress mirage, thepasteldomina', excerpt: '', image: 'https://tryst-blog-assets.a4cdn.org/2026/10/-------Whoreview_-Dancing-to-the-Stormwater_-and-other-cautionary-tales-from-my-cunt.png' },
-  { tag: 'Reviews', title: 'All Hookers Go to Heaven', author: 'empress mirage, thepasteldomina', excerpt: '', image: 'https://tryst-blog-assets.a4cdn.org/2026/09/All_Hookers_Go_To_Heaven.png' },
+  { tag: 'Interviews', title: 'A Tryst With New York Domme Dahlia Damoiselle', author: 'Misty Wren', excerpt: 'In our sex worker interview series "A Tryst With" we get to know New York City Domme Dahlia Damoiselle, and learn about the relationship between BDSM and military service, and the role of brutal honesty in kink.', image: 'https://tryst-blog-assets.a4cdn.org/2026/11/A-Tryst-With-New-York-BDSM-Practitioner-Dahlia-Damoiselle.png' },
+  { tag: 'Reviews', title: 'Whoreview: Dancing to the Stormwater and other cautionary tales from my cunt', author: 'empress mirage, thepasteldomina', excerpt: 'Empress Mirage reviews Paz Deol\'s debut collection of poems examining modern sex work, mythology, feminine energy and white/savanna feminism, from Working Girls Press new chapbook series, Off-Duty Editions.', image: 'https://tryst-blog-assets.a4cdn.org/2026/10/-------Whoreview_-Dancing-to-the-Stormwater_-and-other-cautionary-tales-from-my-cunt.png' },
+  { tag: 'Reviews', title: 'All Hookers Go to Heaven', author: 'empress mirage, thepasteldomina', excerpt: 'Empress Mirage reflects on the cathartic release and radical community care of the Red Umbrella March, honouring sex workers lost to violence and celebrating the resilience of the whole community.', image: 'https://tryst-blog-assets.a4cdn.org/2026/09/All_Hookers_Go_To_Heaven.png' },
 ]
 
 export const supportColumns = [

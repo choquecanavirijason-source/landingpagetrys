@@ -196,14 +196,26 @@ function Hero() {
     <section className="hero">
       <div className="hero__inner wrap-1320">
         <div className="hero__art">
-          <img
-            srcSet={`${heroArt} 1008w, ${heroArtWide} 2280w`}
-            sizes="(max-width: 991px) 1008px, 2280px"
-            src={heroArt}
-            alt="Illustration of various sex workers embracing"
-            className="w-100"
-            fetchPriority="high"
-          />
+          <picture className="illustration-home">
+            <source
+              media="(max-width: 991px)"
+              srcSet="https://discovery.tryst.a4cdn.org/packs/static/images/header-home-ede16cd14adde4a3751f.webp"
+              type="image/webp"
+            />
+            <source
+              media="(min-width: 992px)"
+              srcSet="https://discovery.tryst.a4cdn.org/packs/static/images/header-home-wide-08715471cf8f38a7c841.webp"
+              type="image/webp"
+            />
+            <img
+              srcSet="https://discovery.tryst.a4cdn.org/packs/static/images/header-home-2f778655f10c762ef8d0.png 1008w, https://discovery.tryst.a4cdn.org/packs/static/images/header-home-wide-f14338ba30cb2c21f2f5.png 2280w"
+              sizes="(max-width: 991px) 1008px, 2280px"
+              src="https://discovery.tryst.a4cdn.org/packs/static/images/header-home-2f778655f10c762ef8d0.png"
+              alt="Illustration of various sex workers embracing"
+              className="w-100"
+              fetchPriority="high"
+            />
+          </picture>
         </div>
         <div className="hero__copy">
           <h1>Home of the independent escort</h1>
@@ -397,47 +409,222 @@ function SearchBar({
       </section>
 
       {open && (
-        <div className="filters-panel">
-          <div className="filters-panel__inner">
-            <label>
-              Availability
-              <select value={filters.availability} onChange={event => onChange({ availability: event.target.value })}>
-                {availabilityOptions.map(option => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Category
-              <select value={filters.category} onChange={event => onChange({ category: event.target.value, label: '' })}>
-                {categoryOptions.map(option => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Sort by
-              <select value={filters.sort} onChange={event => onChange({ sort: event.target.value })}>
-                {sortOptions.map(option => (
-                  <option key={option}>{option}</option>
-                ))}
-              </select>
-            </label>
-            <label className="filters-panel__check">
-              <input
-                type="checkbox"
-                checked={filters.travelling}
-                onChange={event => onChange({ travelling: event.target.checked })}
-              />
-              Touring / verified travel plans
-            </label>
-            <button type="button" className="filters-panel__reset" onClick={() => onChange(emptyFilters)}>
-              Reset filters
-            </button>
-          </div>
-        </div>
+        <MoreFiltersPanel
+          filters={filters}
+          onChange={onChange}
+          onSubmit={onSubmit}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
+  )
+}
+
+/* Collapsible row inside the mobile modal. On desktop it falls back to an
+   expanded block so the panel still works as a plain filter sheet. */
+function FilterRow({ label, chosen, children }: {
+  label: string
+  chosen: string
+  children: React.ReactNode
+}) {
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <div className={`search-filters__filter${expanded ? ' is-open' : ''}`}>
+      <h4 className="search-filter__label">
+        <button
+          type="button"
+          className="search-filter__trigger"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(v => !v)}
+        >
+          <span className="search-filter__name">{label}</span>
+          <span className="search-filter__chosen">{chosen}</span>
+        </button>
+      </h4>
+      {expanded && <div className="search-filter__content">{children}</div>}
+    </div>
+  )
+}
+
+function MoreFiltersPanel({ filters, onChange, onSubmit, onClose }: {
+  filters: Filters
+  onChange: (next: Partial<Filters>) => void
+  onSubmit: () => void
+  onClose: () => void
+}) {
+  const toggleGender = (g: string) => {
+    const next = filters.genders.includes(g)
+      ? filters.genders.filter(x => x !== g)
+      : [...filters.genders, g]
+    onChange({ genders: next, gender: next[0] || 'Female', genderPicked: next.length > 0 })
+  }
+  const genderChosen = filters.genders.length > 0 ? filters.genders.join(', ') : 'Any'
+  const categoryChosen = filters.category !== 'Any' ? filters.category : 'Any'
+  const availChosen = filters.availability !== 'Any time' ? filters.availability : 'Any'
+  return (
+    <div className="filters-panel filters-panel--modal" role="dialog" aria-modal="true" aria-label="Find escorts">
+      <div className="filters-panel__header">
+        <h2 className="filters-panel__title">Find escorts</h2>
+        <button type="button" className="filters-panel__close" aria-label="Close filters" onClick={onClose}>×</button>
+      </div>
+      <div className="filters-panel__inner">
+        <div className="filters-panel__location">
+          <div className="filters-panel__location-input">
+            <img className="searchbar__pin" src={icons.pin} width={20} height={23} alt="" />
+            <input
+              type="search"
+              placeholder="A city or postcode"
+              value={filters.city}
+              onChange={e => onChange({ city: e.target.value })}
+            />
+          </div>
+          <select
+            className="filters-panel__distance"
+            value={filters.distance}
+            onChange={e => onChange({ distance: e.target.value })}
+          >
+            {distanceOptions.map(option => <option key={option}>{option}</option>)}
+          </select>
+        </div>
+        <FilterRow label="Gender" chosen={genderChosen}>
+          <div className="search-filter__checkbox-fields">
+            {genderOptions.map(option => (
+              <label key={option} className="inline-checkbutton is-grid">
+                <input
+                  className="inline-checkbutton__input"
+                  type="checkbox"
+                  checked={filters.genders.includes(option)}
+                  onChange={() => toggleGender(option)}
+                />
+                <span className="inline-checkbutton__label">{option}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Keywords" chosen="Any">
+          <input
+            className="form-control"
+            type="search"
+            placeholder="Keywords, name, social handles, etc"
+          />
+        </FilterRow>
+        <FilterRow label="Service Type" chosen={categoryChosen}>
+          <div className="search-filter__checkbox-fields">
+            {categoryOptions.filter(c => c !== 'Any').map(option => (
+              <label key={option} className="inline-checkbutton is-grid">
+                <input
+                  className="inline-checkbutton__input"
+                  type="checkbox"
+                  checked={filters.category === option}
+                  onChange={() => onChange({ category: filters.category === option ? 'Any' : option })}
+                />
+                <span className="inline-checkbutton__label">{option}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Caters to" chosen="Any">
+          <div className="search-filter__checkbox-fields">
+            {['Men', 'Women', 'Non-binary', 'Couples'].map(l => (
+              <label key={l} className="inline-checkbutton is-grid">
+                <input className="inline-checkbutton__input" type="checkbox" disabled />
+                <span className="inline-checkbutton__label">{l}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Hourly rate" chosen="Any">
+          <p className="search-filter__note">Range filter — coming soon</p>
+        </FilterRow>
+        <FilterRow label="Availability" chosen={availChosen}>
+          <select value={filters.availability} onChange={e => onChange({ availability: e.target.value })}>
+            {availabilityOptions.map(option => <option key={option}>{option}</option>)}
+          </select>
+        </FilterRow>
+        <FilterRow label="Age" chosen="18+">
+          <div className="search-filter__checkbox-fields">
+            {['18-19', '20s', '30s', '40s', '50s', '60+'].map(l => (
+              <label key={l} className="inline-checkbutton is-grid">
+                <input className="inline-checkbutton__input" type="checkbox" disabled />
+                <span className="inline-checkbutton__label">{l}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Ethnicity" chosen="Any">
+          <div className="search-filter__checkbox-fields">
+            {['Asian', 'Black', 'White', 'Hispanic', 'Indian', 'Latinx', 'Middle Eastern', 'Native / Indigenous', 'Pacific Islander', 'Other'].map(l => (
+              <label key={l} className="inline-checkbutton is-grid">
+                <input className="inline-checkbutton__input" type="checkbox" disabled />
+                <span className="inline-checkbutton__label">{l}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Body Type" chosen="Any">
+          <div className="search-filter__checkbox-fields">
+            {['Average', 'BBW', 'Curvy', 'Muscular', 'Petite', 'Pregnant', 'Slim', 'Toned'].map(l => (
+              <label key={l} className="inline-checkbutton is-grid">
+                <input className="inline-checkbutton__input" type="checkbox" disabled />
+                <span className="inline-checkbutton__label">{l}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Breast Size" chosen="Any">
+          <div className="search-filter__checkbox-fields">
+            {['Small', 'Medium', 'Large', 'Extra Large'].map(l => (
+              <label key={l} className="inline-checkbutton is-grid">
+                <input className="inline-checkbutton__input" type="checkbox" disabled />
+                <span className="inline-checkbutton__label">{l}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Height" chosen="Any">
+          <div className="search-filter__checkbox-fields">
+            {["<4'3\"", "~4'5\"", "~4'9\"", "~5'1\"", "~5'5\"", "~5'8\"", "~6'1\"", "~6'5\"", "~6'7\"", ">6'10\""].map(l => (
+              <label key={l} className="inline-checkbutton is-grid">
+                <input className="inline-checkbutton__input" type="checkbox" disabled />
+                <span className="inline-checkbutton__label">{l}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Hair Colour" chosen="Any">
+          <div className="search-filter__checkbox-fields">
+            {['Brunette', 'Black', 'Blonde', 'Red', 'Auburn', 'Strawberry Blonde', 'Neon', 'Silver'].map(l => (
+              <label key={l} className="inline-checkbutton is-grid">
+                <input className="inline-checkbutton__input" type="checkbox" disabled />
+                <span className="inline-checkbutton__label">{l}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+        <FilterRow label="Eye Colour" chosen="Any">
+          <div className="search-filter__checkbox-fields">
+            {['Brown', 'Blue', 'Hazel', 'Green', 'Black', 'Grey'].map(l => (
+              <label key={l} className="inline-checkbutton is-grid">
+                <input className="inline-checkbutton__input" type="checkbox" disabled />
+                <span className="inline-checkbutton__label">{l}</span>
+              </label>
+            ))}
+          </div>
+        </FilterRow>
+      </div>
+      <div className="filters-panel__footer">
+        <button
+          type="button"
+          className="filters-panel__submit"
+          onClick={() => { onSubmit(); onClose() }}
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
+            <path d="M21.373 24.527a13.46 13.46 0 01-7.853 2.513C6.053 27.04 0 20.987 0 13.52S6.053 0 13.52 0s13.52 6.053 13.52 13.52c0 2.912-.92 5.61-2.487 7.816.206.108.4.25.573.422l5.935 5.935a2.358 2.358 0 11-3.335 3.335l-5.935-5.935a2.358 2.358 0 01-.418-.566zm.895-11.008a8.748 8.748 0 11-17.497 0 8.748 8.748 0 0117.497 0z" fill="currentColor" />
+          </svg>
+          Search
+        </button>
+      </div>
+    </div>
   )
 }
 
@@ -1985,6 +2172,7 @@ export default function App() {
     }
   })
   const [notice, setNotice] = useState('')
+  const [menuOpen, setMenuOpen] = useState(false)
   const [page, setPage] = useState(1)
 
   const go = useCallback((path: string) => {
@@ -2198,6 +2386,133 @@ export default function App() {
       {!['blog', 'client-guide'].includes(route.page) && (
         <Footer go={go} gender={filters.gender} onChangeGender={changeGender} />
       )}
+
+      {/* Mobile-only sticky bottom nav (hidden on desktop via CSS) */}
+      <nav className="beeline__mobile-footer mobile-only" aria-label="Mobile">
+        <ul className="beeline__mobile-footer-container">
+          <li>
+            <a className="beeline__mobile-footer-link" href="/search" onClick={nav(go, '/search')}>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" className="beeline__mobile-footer-link-icon" aria-hidden="true">
+                <path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z" />
+              </svg>
+              <span className="beeline__mobile-footer-link-text">Search</span>
+            </a>
+          </li>
+          <li>
+            <a className="beeline__mobile-footer-link" href="/login" onClick={nav(go, '/login')}>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" className="beeline__mobile-footer-link-icon" aria-hidden="true">
+                <path d="M96 128a128 128 0 1 1 256 0A128 128 0 1 1 96 128zM0 482.3C0 383.8 79.8 304 178.3 304l91.4 0C368.2 304 448 383.8 448 482.3c0 16.4-13.3 29.7-29.7 29.7L29.7 512C13.3 512 0 498.7 0 482.3zM625 177L497 305c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L591 143c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z" />
+              </svg>
+              <span className="beeline__mobile-footer-link-text">Log in</span>
+            </a>
+          </li>
+          <li>
+            <a className="beeline__mobile-footer-link" href="/sign-up" onClick={nav(go, '/sign-up')}>
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" className="beeline__mobile-footer-link-icon" aria-hidden="true">
+                <path d="M96 128a128 128 0 1 1 256 0A128 128 0 1 1 96 128zM0 482.3C0 383.8 79.8 304 178.3 304l91.4 0C368.2 304 448 383.8 448 482.3c0 16.4-13.3 29.7-29.7 29.7L29.7 512C13.3 512 0 498.7 0 482.3zM504 312l0-64-64 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l64 0 0-64c0-13.3 10.7-24 24-24s24 10.7 24 24l0 64 64 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-64 0 0 64c0 13.3-10.7 24-24 24s-24-10.7-24-24z" />
+              </svg>
+              <span className="beeline__mobile-footer-link-text">Sign up</span>
+            </a>
+          </li>
+          <li>
+            <button
+              type="button"
+              className="beeline__mobile-footer-link beeline__mobile-footer-link--button"
+              aria-controls="beeline-submenu"
+              aria-haspopup="true"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen(open => !open)}
+            >
+              <span className="beeline__hamburger"><span /><span /><span /><span /></span>
+              <span className="beeline__mobile-footer-link-text">{menuOpen ? 'Close' : 'Menu'}</span>
+            </button>
+          </li>
+        </ul>
+      </nav>
+
+      <nav
+        aria-label="Main"
+        className={`beeline__main-navigation mobile-only${menuOpen ? ' beeline__main-navigation--open' : ''}`}
+        id="beeline-submenu"
+        aria-expanded={menuOpen}
+      >
+        <ul className="mobile-only beeline__link-list">
+          <li>
+            <a
+              className="beeline__anchor beeline__anchor--memberships beeline__anchor--with-icon beeline__anchor--large"
+              href="/memberships"
+              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Memberships & Pricing') }}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
+                <path d="M64 64C28.7 64 0 92.7 0 128L0 384c0 35.3 28.7 64 64 64l448 0c35.3 0 64-28.7 64-64l0-256c0-35.3-28.7-64-64-64L64 64zM272 192l224 0c8.8 0 16 7.2 16 16s-7.2 16-16 16l-224 0c-8.8 0-16-7.2-16-16s7.2-16 16-16zM256 304c0-8.8 7.2-16 16-16l224 0c8.8 0 16 7.2 16 16s-7.2 16-16 16l-224 0c-8.8 0-16-7.2-16-16zM164 152l0 13.9c7.5 1.2 14.6 2.9 21.1 4.7c10.7 2.8 17 13.8 14.2 24.5s-13.8 17-24.5 14.2c-11-2.9-21.6-5-31.2-5.2c-7.9-.1-16 1.8-21.5 5c-4.8 2.8-6.2 5.6-6.2 9.3c0 1.8 .1 3.5 5.3 6.7c6.3 3.8 15.5 6.7 28.3 10.5l.7 .2c11.2 3.4 25.6 7.7 37.1 15c12.9 8.1 24.3 21.3 24.6 41.6c.3 20.9-10.5 36.1-24.8 45c-7.2 4.5-15.2 7.3-23.2 9l0 13.8c0 11-9 20-20 20s-20-9-20-20l0-14.6c-10.3-2.2-20-5.5-28.2-8.4c-2.1-.7-4.1-1.4-6.1-2.1c-10.5-3.5-16.1-14.8-12.6-25.3s14.8-16.1 25.3-12.6c2.5 .8 4.9 1.7 7.2 2.4c13.6 4.6 24 8.1 35.1 8.5c8.6 .3 16.5-1.6 21.4-4.7c4.1-2.5 6-5.5 5.9-10.5c0-2.9-.8-5-5.9-8.2c-6.3-4-15.4-6.9-28-10.7l-1.7-.5c-10.9-3.3-24.6-7.4-35.6-14c-12.7-7.7-24.6-20.5-24.7-40.7c-.1-21.1 11.8-35.7 25.8-43.9c6.9-4.1 14.5-6.8 22.2-8.5l0-14c0-11 9-20 20-20s20 9 20 20z" />
+              </svg>
+              Membership &amp; Pricing
+            </a>
+          </li>
+          <li>
+            <a
+              className="beeline__anchor beeline__anchor--locations beeline__anchor--with-icon beeline__anchor--large"
+              href="/locations"
+              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Locations') }}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
+                <path d="M320 64A64 64 0 1 0 192 64a64 64 0 1 0 128 0zm-96 96c-35.3 0-64 28.7-64 64l0 48c0 17.7 14.3 32 32 32l1.8 0 11.1 99.5c1.8 16.2 15.5 28.5 31.8 28.5l38.7 0c16.3 0 30-12.3 31.8-28.5L318.2 304l1.8 0c17.7 0 32-14.3 32-32l0-48c0-35.3-28.7-64-64-64l-64 0zM132.3 394.2c13-2.4 21.7-14.9 19.3-27.9s-14.9-21.7-27.9-19.3c-32.4 5.9-60.9 14.2-82 24.8c-10.5 5.3-20.3 11.7-27.8 19.6C6.4 399.5 0 410.5 0 424c0 21.4 15.5 36.1 29.1 45c14.7 9.6 34.3 17.3 56.4 23.4C130.2 504.7 190.4 512 256 512s125.8-7.3 170.4-19.6c22.1-6.1 41.8-13.8 56.4-23.4c13.7-8.9 29.1-23.6 29.1-45c0-13.5-6.4-24.5-14-32.6c-7.5-7.9-17.3-14.3-27.8-19.6c-21-10.6-49.5-18.9-82-24.8c-13-2.4-25.5 6.3-27.9 19.3s6.3 25.5 19.3 27.9c30.2 5.5 53.7 12.8 69 20.5c3.2 1.6 5.8 3.1 7.9 4.5c3.6 2.4 3.6 7.2 0 9.6c-8.8 5.7-23.1 11.8-43 17.3C374.3 457 318.5 464 256 464s-118.3-7-157.7-17.9c-19.9-5.5-34.2-11.6-43-17.3c-3.6-2.4-3.6-7.2 0-9.6c2.1-1.4 4.8-2.9 7.9-4.5c15.3-7.7 38.8-14.9 69-20.5z" />
+              </svg>
+              Locations
+            </a>
+          </li>
+          <li>
+            <a
+              className="beeline__anchor beeline__anchor--tlc_donation_matching beeline__anchor--with-icon beeline__anchor--large"
+              href="/tlc-donation-matching"
+              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: TLC donation matching') }}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
+                <path d="M163.9 136.9c-29.4-29.8-29.4-78.2 0-108s77-29.8 106.4 0l17.7 18 17.7-18c29.4-29.8 77-29.8 106.4 0s29.4 78.2 0 108L310.5 240.1c-6.2 6.3-14.3 9.4-22.5 9.4s-16.3-3.1-22.5-9.4L163.9 136.9zM568.2 336.3c13.1 17.8 9.3 42.8-8.5 55.9L433.1 485.5c-23.4 17.2-51.6 26.5-80.7 26.5L192 512 32 512c-17.7 0-32-14.3-32-32l0-64c0-17.7 14.3-32 32-32l36.8 0 44.9-36c22.7-18.2 50.9-28 80-28l78.3 0 16 0 64 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-64 0-16 0c-8.8 0-16 7.2-16 16s7.2 16 16 16l120.6 0 119.7-88.2c17.8-13.1 42.8-9.3 55.9 8.5zM193.6 384l-.9 0c.3 0 .6 0 .9 0z" />
+              </svg>
+              TLC donation matching
+            </a>
+          </li>
+          <li>
+            <a
+              className="beeline__anchor beeline__anchor--sex_work_resources beeline__anchor--with-icon beeline__anchor--large"
+              href="/blog/sex-work-resources/"
+              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Resources') }}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
+                <path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336l24 0 0-64-24 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l48 0c13.3 0 24 10.7 24 24l0 88 8 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-80 0c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z" />
+              </svg>
+              Resources
+            </a>
+            <ul className="beeline__link-list">
+              <li><a className="beeline__anchor beeline__anchor--blog" href="/blog" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/blog') }}>Tryst Blog</a></li>
+              <li><a className="beeline__anchor beeline__anchor--sex_work_resources" href="/blog/sex-work-resources/" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Resources') }}>Resources</a></li>
+              <li><a className="beeline__anchor beeline__anchor--client_guide" href="/blog/client-resources" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/blog/client-resources') }}>Good Client Guide</a></li>
+              <li><a className="beeline__anchor beeline__anchor--sex_work_faq" href="/sex-work-faq" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/sex-work-faq') }}>Sex work FAQ</a></li>
+              <li><a className="beeline__anchor beeline__anchor--faq" href="/faq" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Tryst.link FAQ') }}>Tryst.link FAQ</a></li>
+            </ul>
+          </li>
+          <li>
+            <a
+              className="beeline__anchor beeline__anchor--about beeline__anchor--with-icon beeline__anchor--large"
+              href="/about"
+              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Platform') }}
+            >
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
+                <path d="M272 384c9.6-31.9 29.5-59.1 49.2-86.2c5.2-7.1 10.4-14.2 15.4-21.4c19.8-28.5 31.4-63 31.4-100.3C368 78.8 289.2 0 192 0S16 78.8 16 176c0 37.3 11.6 71.9 31.4 100.3c5 7.2 10.2 14.3 15.4 21.4c19.8 27.1 39.7 54.4 49.2 86.2l160 0zM192 512c44.2 0 80-35.8 80-80l0-16-160 0 0 16c0 44.2 35.8 80 80 80zM112 176c0 8.8-7.2 16-16 16s-16-7.2-16-16c0-61.9 50.1-112 112-112c8.8 0 16 7.2 16 16s-7.2 16-16 16c-44.2 0-80 35.8-80 80z" />
+              </svg>
+              Platform
+            </a>
+            <ul className="beeline__link-list">
+              <li><a className="beeline__anchor beeline__anchor--support_root" href="/help" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Knowledge Base') }}>Knowledge Base</a></li>
+              <li><a className="beeline__anchor beeline__anchor--new_support" href="/support/new" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Contact Tryst Support') }}>Contact Tryst Support</a></li>
+              <li><a className="beeline__anchor beeline__anchor--new_feedback" href="/support/new?type=feedback" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Feedback') }}>Feedback</a></li>
+              <li><a className="beeline__anchor beeline__anchor--about" href="/about" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: About') }}>About</a></li>
+              <li><a className="beeline__anchor beeline__anchor--social" href="/social" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Social') }}>Social</a></li>
+            </ul>
+          </li>
+        </ul>
+      </nav>
 
       {ageState !== 'agreed' && (
         <AgeGate
