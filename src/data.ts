@@ -108,6 +108,12 @@ const peopleUrls = Object.entries(
 }, {})
 
 /* profile photo: real CDN url when available, else Figma assets */
+/* La copia local de la foto, sin pasar por el CDN remoto. Sirve de
+   respaldo cuando media-v2.tryst.a4cdn.org no responde. */
+export function localPhotoFor(profile: Profile): string {
+  return (profile.img && peopleUrls[profile.img]) || profileImages[profile.photo - 1]
+}
+
 export function photoFor(profile: Profile): string {
   return profile.photoUrl || (profile.img && peopleUrls[profile.img]) || profileImages[profile.photo - 1]
 }

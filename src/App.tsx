@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent, ReactNode, SyntheticEvent } from 'react'
 import './App.css'
 import { icons } from './icons'
 import heroArt from './assets/figma/home-hero.png'
@@ -35,6 +35,7 @@ import {
   genderOptions,
   interviews,
   photoFor,
+  localPhotoFor,
   profiles,
   sortOptions,
   supportColumns,
@@ -440,6 +441,23 @@ function SearchBar({
 /* ------------------------------------------------------------------ */
 /* Profile card (node 1:101)                                           */
 /* ------------------------------------------------------------------ */
+/* ------------------------------------------------------------------ */
+/* Respaldo de imagen                                                   */
+/* ------------------------------------------------------------------ */
+/* Las fotos remotas viven en el CDN de Tryst y pueden no cargar: red
+   caída, hotlinking bloqueado o la URL caducada. Cuando eso pasa se
+   cambia a la copia local en assets/people, para no dejar el hueco
+   roto. Se marca el nodo para no reintentar en bucle. */
+function photoFallback(profile: Profile) {
+  return (event: SyntheticEvent<HTMLImageElement>) => {
+    const el = event.currentTarget
+    if (el.dataset.fallback === 'done') return
+    el.dataset.fallback = 'done'
+    el.src = localPhotoFor(profile)
+  }
+}
+
+
 function Card({
   profile,
   saved,
@@ -462,7 +480,7 @@ function Card({
           onOpen()
         }}
       >
-        <img src={photoFor(profile)} alt={`Photo of ${profile.name}`} loading="lazy" />
+        <img src={photoFor(profile)} alt={`Photo of ${profile.name}`} loading="lazy" onError={photoFallback(profile)} />
       </a>
 
       <button
@@ -611,7 +629,7 @@ function ResultCard({
             onOpen()
           }}
         >
-          <img src={photoFor(profile)} alt={`Photo of ${profile.name}`} loading="lazy" />
+          <img src={photoFor(profile)} alt={`Photo of ${profile.name}`} loading="lazy" onError={photoFallback(profile)} />
         </a>
         <button
           className="card__fav"
@@ -1499,8 +1517,10 @@ function ProfilePage({
     <section className="profile">
       {/* Hero banner */}
       <div className="profile__hero">
-        <div className="profile__hero-bg" style={{ backgroundImage: `url(${mainPhoto})` }} />
-        <img className="profile__hero-img" src={mainPhoto} alt={profile.name} />
+        {/* el fondo va desenfocado, así que usa siempre la copia local:
+            un background de CSS no avisa si la imagen remota falla */}
+        <div className="profile__hero-bg" style={{ backgroundImage: `url(${localPhotoFor(profile)})` }} />
+        <img className="profile__hero-img" src={mainPhoto} alt={profile.name} onError={photoFallback(profile)} />
       </div>
 
       {/* Jump-to bar */}
@@ -1547,7 +1567,7 @@ function ProfilePage({
           <div className="profile__gallery" ref={galleryRef}>
             {Array.from({ length: Math.min(photoCount, 20) }).map((_, i) => (
               <div className="profile__gallery-item" key={i}>
-                <img src={galleryUrls ? galleryUrls[i] : mainPhoto} alt={`${profile.name} photo ${i + 1}`} />
+                <img src={galleryUrls ? galleryUrls[i] : mainPhoto} alt={`${profile.name} photo ${i + 1}`} onError={photoFallback(profile)} />
               </div>
             ))}
           </div>
