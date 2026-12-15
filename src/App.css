@@ -4649,25 +4649,23 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
     width: 100%;
   }
 
-  /* Profile photo gallery: match the width/height of the card thumbnails */
+  /* Profile photo gallery (matches tryst original: aspect 0.5625, 226px wide, 48px gap) */
   .profile__gallery {
-    height: 450px;
-    padding: 24px 0 12px;
+    height: 402px;
+    padding: 48px 0;
   }
   .profile__gallery-item {
-    width: 255px;
-    margin-left: 30px;
-  }
-  .profile__gallery-item:first-child {
-    margin-left: 15px;
+    width: 226px;
+    height: 100%;
+    margin-left: 48px;
   }
   .profile__gallery-item:last-child {
-    margin-right: 15px;
+    margin-right: 48px;
   }
   .profile__gallery-item img {
     width: 100%;
     height: 100%;
-    aspect-ratio: auto;
+    aspect-ratio: 0.5625;
     object-fit: cover;
   }
 
