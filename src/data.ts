@@ -31,8 +31,13 @@ export type Profile = {
   href?: string
 }
 
-/* Real profiles scraped from tryst.link — loaded via native JSON import */
-import profilesData from './profiles.json'
+/* Real profiles scraped from tryst.link — fetched at runtime from /profiles.json
+ * (kept out of the JS bundle so the first-paint bundle stays small).
+ * Vite + ESM support top-level await, so this blocks module evaluation
+ * until the JSON arrives — same semantics as a static import but served
+ * as a separate, pre-compressible asset that the browser downloads in
+ * parallel with the JS (preloaded from index.html). */
+const profilesData = await (await fetch('/profiles.json')).json()
 export const profiles: Profile[] = profilesData as Profile[]
 
 /* Unique list of cities for the location autocomplete, derived from the data */
