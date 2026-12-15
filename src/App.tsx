@@ -2,8 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import './App.css'
 import { icons } from './icons'
-import heroArt from './assets/figma/home-hero.png'
-import heroArtWide from './assets/figma/home-hero-wide.png'
 import {
   beginningsGoals,
   blogImages,
@@ -17,7 +15,6 @@ import {
 import type { BlogCard } from './pages'
 import {
   availabilityOptions,
-  categories,
   cityList,
   genderToCategory,
   profilesById,
@@ -34,7 +31,6 @@ import {
   interviews,
   photoFor,
   profiles,
-  sortOptions,
   supportColumns,
   testimonials,
 } from './data'
@@ -42,9 +38,7 @@ import type { Profile } from './data'
 
 /* In the Figma file the hero and footer logo <img> elements are empty (the
    file was imported from the web and those images were not embedded).
-   Their exact space is reserved so the layout matches the design.
-   Set to true to show local logo placeholders. */
-const SHOW_PLACEHOLDER_LOGOS = false
+   Their exact space is reserved so the layout matches the design. */
 
 /* ------------------------------------------------------------------ */
 /* Routing                                                             */
@@ -2255,7 +2249,6 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  const activeCategory = route.category ? categories[route.category] : undefined
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters)
   const source = useMemo(() => {
     // Carousel "See all" routes use the real profile dataset, not the Figma
@@ -2296,8 +2289,6 @@ export default function App() {
   const profile = (route.profileId ? profilesById.get(route.profileId) : undefined) ?? profiles[0]
   const perPage = 24
   const realPages = Math.max(1, Math.ceil(results.length / perPage))
-  // `pages` kept as the real page total for callers outside the /search view
-  const pages = realPages
   // For /search we page through the real data by wrapping past the last page,
   // so clicking a cosmetic page beyond the real dataset still shows cards.
   const current = page
