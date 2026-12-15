@@ -4622,8 +4622,66 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   }
 
   .footer__cities {
-    margin: 0;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    margin: 60px 0 0;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    padding: 40px 24px 16px;
+    border-top: 1px solid rgba(255, 255, 255, 0.25);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.25);
+  }
+
+  .footer__cities a {
+    padding: 0;
+    text-align: left;
+  }
+
+  /* Profile "What people say about Tryst" stacks vertically on mobile */
+  .profile__testimonial {
+    padding: 32px 0;
+  }
+  .profile__testimonial-inner {
+    flex-direction: column;
+    gap: 24px;
+  }
+  .profile__testimonial-left,
+  .profile__testimonial-right {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+
+  /* Profile photo gallery: match the width/height of the card thumbnails */
+  .profile__gallery {
+    height: 450px;
+    padding: 24px 0 12px;
+  }
+  .profile__gallery-item {
+    width: 255px;
+    margin-left: 30px;
+  }
+  .profile__gallery-item:first-child {
+    margin-left: 15px;
+  }
+  .profile__gallery-item:last-child {
+    margin-right: 15px;
+  }
+  .profile__gallery-item img {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: auto;
+    object-fit: cover;
+  }
+
+  .footer__navs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 16px;
+    row-gap: 24px;
+    padding: 0 24px;
+  }
+
+  .footer__nav {
+    width: 100%;
+    padding: 0;
   }
 
   .footer__legal {
