@@ -23,8 +23,16 @@ export type Profile = {
   locations?: string[]
   lastActive?: string
   weeklyAvailability?: Record<string, string>
-  incallRates?: { duration: string; price: string }[]
-  outcallRates?: { duration: string; price: string }[]
+  incallRates?: { duration: string; price: string; note?: string }[]
+  outcallRates?: { duration: string; price: string; note?: string }[]
+  touringRates?: { duration: string; price: string; note?: string }[]
+  onlineRates?: { duration: string; price: string; note?: string }[]
+  tourSchedule?: { city: string; dates: string }[]
+  deposits?: string
+  cancellations?: string
+  bodyType?: string
+  ethnicity?: string
+  shoeSize?: string
   socialLinks?: { platform: string; handle: string }[]
   photoUrl?: string
   photoUrls?: string[]

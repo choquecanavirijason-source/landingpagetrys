@@ -251,11 +251,14 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
    ========================================================================= */
 .header {
   position: fixed;
-  inset: 0 0 auto 0;
+  top: var(--beeline-top, 0);
+  left: 0;
+  right: 0;
   height: 65px;
   background: var(--header-bg);
   border-bottom: 1px solid var(--header-line);
   z-index: 80;
+  transition: top 0.25s ease;
 }
 
 .header__inner {
@@ -2795,7 +2798,13 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   padding: 8px 0;
   position: sticky;
   top: 0;
-  z-index: 10;
+  z-index: 1020;
+  transform: translateY(0);
+  transition: transform 0.25s ease;
+}
+/* Hidden: slides out of view (at top of page OR while scrolling up) */
+.profile__jumpbar--hidden {
+  transform: translateY(-110%);
 }
 
 .profile__jumpbar-inner {
@@ -3221,6 +3230,74 @@ button.profile__badge:hover { color: var(--red); }
   color: var(--ink);
   padding: 8px 0;
   border-top: 1px solid #e9ecef;
+}
+
+.profile__rate-block + .profile__rate-block .profile__rate-line {
+  border-top: 1px solid #e9ecef;
+}
+.profile__rate-block:first-child .profile__rate-line {
+  border-top: 0;
+}
+
+.profile__rate-note {
+  font-size: 13px;
+  font-style: italic;
+  color: var(--muted);
+  margin: 2px 0 6px;
+}
+
+/* Tour schedule */
+.profile__tour-section {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 24px;
+  margin: 16px 0 24px;
+}
+.profile__tour-section h3 {
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 20px;
+  color: var(--ink-dark);
+  margin-bottom: 12px;
+}
+.profile__tour-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 0;
+  border-top: 1px solid #e9ecef;
+  font-size: 14px;
+}
+.profile__tour-row:first-of-type { border-top: 0; }
+.profile__tour-row strong { color: var(--ink-dark); }
+
+/* Deposits & Cancellations */
+.profile__policy-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 16px 0 24px;
+}
+@media (max-width: 767.98px) {
+  .profile__policy-layout { grid-template-columns: 1fr; }
+}
+.profile__policy-card {
+  background: var(--tint);
+  border-radius: 8px;
+  padding: 24px;
+}
+.profile__policy-card h3 {
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 20px;
+  color: var(--ink-dark);
+  margin-bottom: 12px;
+}
+.profile__policy-card p {
+  font-size: 14px;
+  color: var(--ink);
+  line-height: 1.6;
+  white-space: pre-wrap;
 }
 
 /* Contact section */
@@ -4909,7 +4986,7 @@ button.profile__badge:hover { color: var(--red); }
   }
 
   .profile__hero {
-    height: 40vh;
+    height: 65vh;
   }
 
   .profile__gallery {

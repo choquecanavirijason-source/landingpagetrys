@@ -1734,6 +1734,47 @@ function ProfilePage({
     return () => observer.disconnect()
   }, [])
 
+  // Scroll choreography: scrolling down hides the main navbar and lets the
+  // jump-bar take its place at top: 0. Scrolling up brings the navbar back
+  // in front and slides the jump-bar out of view.
+  useEffect(() => {
+    let prevY = window.scrollY
+    let ticking = false
+    const root = document.documentElement
+    const update = () => {
+      const curY = window.scrollY
+      const bar = document.querySelector('.profile__jumpbar') as HTMLElement | null
+      const atTop = curY < 80
+      const scrollingDown = curY > prevY
+      if (atTop) {
+        // at the very top: navbar visible, jumpbar hidden
+        root.style.setProperty('--beeline-top', '0')
+        bar?.classList.add('profile__jumpbar--hidden')
+      } else if (scrollingDown) {
+        // scrolling down: navbar hides, jumpbar takes its place
+        root.style.setProperty('--beeline-top', 'calc(var(--header-height, 64px) * -1)')
+        bar?.classList.remove('profile__jumpbar--hidden')
+      } else if (curY < prevY) {
+        // scrolling up: navbar returns, jumpbar slides out
+        root.style.setProperty('--beeline-top', '0')
+        bar?.classList.add('profile__jumpbar--hidden')
+      }
+      prevY = curY
+      ticking = false
+    }
+    const onScroll = () => {
+      if (!ticking) {
+        requestAnimationFrame(update)
+        ticking = true
+      }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      root.style.setProperty('--beeline-top', '0')
+    }
+  }, [])
+
   const scrollGallery = (dir: number) => {
     galleryRef.current?.scrollBy({ left: dir * 300, behavior: 'smooth' })
   }
@@ -1876,9 +1917,14 @@ function ProfilePage({
               {profile.age && <div><h4>Age</h4><p>{profile.age}</p></div>}
             </div>
             <div className="profile__detail-row">
+              {profile.bodyType && <div><h4>Body Type</h4><p>{profile.bodyType}</p></div>}
               {profile.height && <div><h4>Height</h4><p>{profile.height}</p></div>}
+              {profile.ethnicity && <div><h4>Ethnicity</h4><p>{profile.ethnicity}</p></div>}
               {profile.cupSize && <div><h4>Cup Size</h4><p>{profile.cupSize}</p></div>}
               {profile.hairColour && <div><h4>Hair Colour</h4><p>{profile.hairColour}</p></div>}
+            </div>
+            <div className="profile__detail-row">
+              {profile.shoeSize && <div><h4>Shoe Size</h4><p>{profile.shoeSize}</p></div>}
               {profile.eyeColour && <div><h4>Eye Colour</h4><p>{profile.eyeColour}</p></div>}
             </div>
             {profile.languages && profile.languages.length > 0 && (
@@ -1902,21 +1948,84 @@ function ProfilePage({
           </div>
         </div>
 
+        {/* Tour Schedule */}
+        {profile.tourSchedule && profile.tourSchedule.length > 0 && (
+          <div className="profile__tour-section">
+            <h3>Tour Schedule</h3>
+            {profile.tourSchedule.map((t, i) => (
+              <div className="profile__tour-row" key={`${t.city}-${t.dates}-${i}`}>
+                <button type="button" className="profile__detail-link" onClick={demo(t.city)}>{t.city}</button>
+                <strong>{t.dates}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+
         {/* Rates */}
-        {(profile.incallRates || profile.outcallRates || profile.price) && (
+        {(profile.incallRates || profile.outcallRates || profile.touringRates || profile.onlineRates || profile.price) && (
           <div className="profile__rates-layout" id="profile-rates">
-            <div className="profile__rate-card">
-              <h3>Incall</h3>
-              {profile.incallRates ? profile.incallRates.map(r => (
-                <div className="profile__rate-line" key={r.duration}><strong>{r.duration}</strong><strong>{r.price}</strong></div>
-              )) : profile.price && <div className="profile__rate-line"><strong>1 hour</strong><strong>{profile.price}</strong></div>}
-            </div>
-            <div className="profile__rate-card">
-              <h3>Outcall</h3>
-              {profile.outcallRates ? profile.outcallRates.map(r => (
-                <div className="profile__rate-line" key={r.duration}><strong>{r.duration}</strong><strong>{r.price}</strong></div>
-              )) : <div className="profile__rate-line"><span>Contact for rates</span></div>}
-            </div>
+            {(profile.incallRates || profile.price) && (
+              <div className="profile__rate-card">
+                <h3>Incall</h3>
+                {profile.incallRates ? profile.incallRates.map((r, i) => (
+                  <div className="profile__rate-block" key={`${r.duration}-${i}`}>
+                    <div className="profile__rate-line"><strong>{r.duration}</strong><strong>{r.price}</strong></div>
+                    {r.note && <p className="profile__rate-note">{r.note}</p>}
+                  </div>
+                )) : profile.price && <div className="profile__rate-line"><strong>1 hour</strong><strong>{profile.price}</strong></div>}
+              </div>
+            )}
+            {profile.outcallRates && (
+              <div className="profile__rate-card">
+                <h3>Outcall</h3>
+                {profile.outcallRates.map((r, i) => (
+                  <div className="profile__rate-block" key={`${r.duration}-${i}`}>
+                    <div className="profile__rate-line"><strong>{r.duration}</strong><strong>{r.price}</strong></div>
+                    {r.note && <p className="profile__rate-note">{r.note}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {profile.touringRates && (
+              <div className="profile__rate-card">
+                <h3>Touring</h3>
+                {profile.touringRates.map((r, i) => (
+                  <div className="profile__rate-block" key={`${r.duration}-${i}`}>
+                    <div className="profile__rate-line"><strong>{r.duration}</strong><strong>{r.price}</strong></div>
+                    {r.note && <p className="profile__rate-note">{r.note}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {profile.onlineRates && (
+              <div className="profile__rate-card">
+                <h3>Online</h3>
+                {profile.onlineRates.map((r, i) => (
+                  <div className="profile__rate-block" key={`${r.duration}-${i}`}>
+                    <div className="profile__rate-line"><strong>{r.duration}</strong><strong>{r.price}</strong></div>
+                    {r.note && <p className="profile__rate-note">{r.note}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Deposits & Cancellations */}
+        {(profile.deposits || profile.cancellations) && (
+          <div className="profile__policy-layout">
+            {profile.deposits && (
+              <div className="profile__policy-card">
+                <h3>Deposits</h3>
+                <p>{profile.deposits}</p>
+              </div>
+            )}
+            {profile.cancellations && (
+              <div className="profile__policy-card">
+                <h3>Cancellations</h3>
+                <p>{profile.cancellations}</p>
+              </div>
+            )}
           </div>
         )}
 
