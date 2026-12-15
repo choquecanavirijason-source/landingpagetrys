@@ -5175,3 +5175,303 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   padding-top: 24px;
 }
 
+
+/* =========================================================================
+   Tryst Status (node 32:2)
+   Piel propia de status.tryst.link: cabecera y pie casi negros, fondo
+   gris claro y tarjetas blancas. No comparte nada con el sitio principal.
+   ========================================================================= */
+.st {
+  --st-ink: #111827;
+  --st-muted: #56606d;
+  --st-line: #e5e7eb;
+  --st-green-bg: #dcfce7;
+  --st-green-ink: #166534;
+  --st-blue: #0f52ba;
+  --st-dark: #0d0e15;
+  background: #f9fafb;
+  min-height: 100vh;
+  font-family: var(--sans);
+  color: var(--st-ink);
+}
+
+/* el margen por defecto de los <p> descuadraba las filas 16 px */
+.st p,
+.st h1,
+.st h2,
+.st h3 {
+  margin: 0;
+}
+
+/* cabecera: node 32:4, 61 px */
+.st__header {
+  height: 61px;
+  background: var(--st-dark);
+}
+
+.st__header-inner,
+.st__container,
+.st__footer-inner {
+  width: 1280px;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.st__header-inner {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.st__logo img {
+  height: 32px;
+  width: auto;
+}
+
+.st__header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.st__theme {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+  color: #ffffff;
+}
+
+.st__theme:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.st__back {
+  font-size: 14px;
+  line-height: 20px;
+  color: #ffffff;
+}
+
+.st__back:hover {
+  text-decoration: underline;
+}
+
+/* cuerpo: node 32:32 */
+.st__main {
+  padding: 32px 0 48px;
+}
+
+.st__h1 {
+  font-size: 30px;
+  line-height: 36px;
+  font-weight: 700;
+  color: var(--st-ink);
+}
+
+/* tarjetas: nodes 32:37 y 32:88 */
+.st__card {
+  margin-top: 24px;
+  padding: 24px;
+  background: #ffffff;
+  border: 1px solid var(--st-line);
+  border-radius: 8px;
+}
+
+.st__card h2 {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  color: var(--st-ink);
+}
+
+/* banda de estado: nodes 32:42 y 32:92 */
+.st__banner {
+  margin-top: 16px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--st-green-bg);
+  border-radius: 6px;
+  font-size: 18px;
+  line-height: 28px;
+  font-weight: 500;
+  color: var(--st-green-ink);
+}
+
+.st__tick {
+  flex: none;
+}
+
+/* filas de servicio: node 32:50 */
+.st__rows {
+  margin-top: 16px;
+}
+
+.st__row {
+  padding: 16px 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 1px solid var(--st-line);
+}
+
+.st__row h3,
+.st__wait-head h3 {
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 600;
+  color: var(--st-ink);
+}
+
+.st__row p {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--st-muted);
+}
+
+.st__pill {
+  flex: none;
+  padding: 2px 10px;
+  background: var(--st-green-bg);
+  border-radius: 9999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  color: var(--st-green-ink);
+  white-space: nowrap;
+}
+
+/* tiempos de espera: node 32:99 */
+.st__wait-head {
+  padding-top: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.st__wait-head h3 {
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.st__note {
+  margin-top: 12px;
+  padding-left: 18px;
+  border-left: 2px solid var(--st-line);
+}
+
+.st__note p {
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--st-ink);
+}
+
+.st__note-em {
+  font-style: italic;
+}
+
+/* línea en blanco del node 32:112 */
+.st__spacer {
+  height: 24px;
+}
+
+.st__meta {
+  padding-top: 8px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--st-muted);
+}
+
+.st__meta time {
+  padding-left: 4px;
+}
+
+/* enlaces de la tarjeta: nodes 32:79 y 32:130 */
+.st__link {
+  margin-top: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--st-blue);
+}
+
+.st__link:hover {
+  text-decoration: underline;
+}
+
+/* pie: node 32:142, dentro de Footer:margin (node 32:188) */
+.st__footer {
+  margin-top: 48px;
+  background: var(--st-dark);
+  padding: 24px 0;
+  color: #ffffff;
+}
+
+.st__footer-inner {
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: center;
+}
+
+.st__footer .st__logo img {
+  height: 48px;
+}
+
+.st__foot-link {
+  justify-self: center;
+  font-size: 14px;
+  line-height: 20px;
+  color: #ffffff;
+}
+
+.st__foot-link:hover {
+  text-decoration: underline;
+}
+
+.st__social {
+  justify-self: end;
+  display: flex;
+  gap: 24px;
+}
+
+.st__social-dot {
+  width: 24px;
+  height: 24px;
+  border: 1.6px solid rgba(255, 255, 255, 0.85);
+  border-radius: 6px;
+}
+
+.st__social-dot:hover {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.st__copy {
+  padding-top: 65px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.75);
+}
+
+@media (max-width: 900px) {
+  .st__footer-inner {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    gap: 16px;
+  }
+
+  .st__foot-link,
+  .st__social {
+    justify-self: center;
+  }
+}

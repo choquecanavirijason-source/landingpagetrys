@@ -56,7 +56,7 @@ type Route = {
   page:
     | 'home' | 'search' | 'profile'
     | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings'
-    | 'doc' | 'support' | 'login' | 'signup' | 'password' | 'confirmation'
+    | 'doc' | 'support' | 'login' | 'signup' | 'password' | 'confirmation' | 'status'
   profileId?: number
   category?: string
   docSlug?: string
@@ -77,6 +77,7 @@ function routeFromPath(path: string): Route {
   if (path.startsWith('/sign-up')) return { page: 'signup' }
   if (path.startsWith('/password')) return { page: 'password' }
   if (path.startsWith('/confirmation')) return { page: 'confirmation' }
+  if (path.startsWith('/p/tryst-status')) return { page: 'status' }
   const docMatch = path.match(/^\/p\/([a-z0-9-]+)/)
   if (docMatch && docPages[docMatch[1]]) return { page: 'doc', docSlug: docMatch[1] }
   return { page: 'home' }
@@ -919,7 +920,7 @@ function HomeContent({
             <div className="band__lead">
               <p>
                 We know how daunting it can be to see a sex worker for the first time, so we&rsquo;ve put together a super handy{' '}
-                <L>Client Guide</L> to help ensure everything runs smoothly. Here are a few quick tips about what to expect!
+                <L to="/blog/client-resources">Client Guide</L> to help ensure everything runs smoothly. Here are a few quick tips about what to expect!
               </p>
             </div>
           </div>
@@ -1050,7 +1051,7 @@ function HomeContent({
                 There are wonderful grass roots, peer-led sex worker organisations across the world doing important work, not only
                 to keep sex workers safe, but also providing those who have been in exploitative situations with the resources to
                 help them leave or re-enter the sex industry if they wish. A full list of local organisations and a little about
-                who they are can be found in our <L>sex worker resources section</L>. Below we have put together a few simple ways
+                who they are can be found in our <L to="/sex-work-faq">sex worker resources section</L>. Below we have put together a few simple ways
                 you can help sex workers move towards a fairer working environment.
               </p>
             </div>
@@ -1216,14 +1217,26 @@ function HomeContent({
 }
 
 /* demo link: does not navigate, only preserves the design style */
-function L({ children }: { children: ReactNode }) {
+/* Navegación para los enlaces que viven dentro de los textos. El
+   componente L está muy abajo en el árbol y no recibe `go` por props,
+   así que App deja aquí su función al montarse. Sin destino, L sigue
+   siendo un subrayado que no lleva a ninguna parte: así quedan las
+   referencias a sitios de fuera, cuyas URLs el Figma no trae. */
+let navigate: (path: string) => void = () => {}
+
+function setNavigate(fn: (path: string) => void) {
+  navigate = fn
+}
+
+function L({ children, to }: { children: ReactNode; to?: string }) {
   return (
     <a
-      href="#demo"
+      href={to ?? '#demo'}
       className="inline-link"
       onClick={event => {
         event.preventDefault()
         event.stopPropagation()
+        if (to) navigate(to)
       }}
     >
       {children}
@@ -1993,7 +2006,7 @@ function BeginningsPage() {
             <p>
               We are a platform which puts escorts, BDSM, massage providers, and adult entertainers first. We include all genders
               and demographics, provide fair pricing, and focus on continual development. Sex Workers across the globe needed a
-              new, reliable, and better <L>Backpage alternative</L>, so we stepped in.
+              new, reliable, and better <L to="/search">Backpage alternative</L>, so we stepped in.
             </p>
             <p>
               We believe in being part of change in the sex industry in digital spaces. The internet has been a great boon for sex
@@ -2064,11 +2077,11 @@ function SupportTicketPage({ go, onNotice }: { go: (path: string) => void; onNot
         <div className="ticket__intro">
           <p>
             Check out our <L>Support Centre</L> for step-by-step guides and answers to common questions, or{' '}
-            <L>Current Tryst Status</L> for some information on wait times and outages.
+            <L to="/p/tryst-status">Current Tryst Status</L> for some information on wait times and outages.
           </p>
           <p>
             <strong>We are a small, Australia-based team—but we promise we&rsquo;ll get back to you!</strong> See our{' '}
-            <L>processing time guide</L> to find out when you can expect a reply.
+            <L to="/p/tryst-status">processing time guide</L> to find out when you can expect a reply.
           </p>
           <p>To get the quickest possible response:</p>
         </div>
@@ -2158,6 +2171,152 @@ function SupportTicketPage({ go, onNotice }: { go: (path: string) => void; onNot
   )
 }
 
+
+/* ------------------------------------------------------------------ */
+/* Tryst Status (node 32:2)                                             */
+/* ------------------------------------------------------------------ */
+/* Pantalla con piel propia: no lleva la cabecera ni el pie del sitio,
+   sino los de status.tryst.link — fondo gris claro, tarjetas blancas
+   y distintivos verdes. */
+const statusServices = [
+  { name: 'Main website', note: 'All systems operational' },
+  { name: 'Cryptocurrency', note: 'Bitcoin payment maintenance' },
+  { name: 'Payment processing', note: 'All systems operational' },
+]
+
+function StatusTick() {
+  return (
+    <svg className="st__tick" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" strokeWidth="2" />
+      <path d="M8 12.4l2.6 2.6L16 9.6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function StatusPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
+  return (
+    <div className="st">
+      <header className="st__header">
+        <div className="st__header-inner">
+          <button type="button" className="st__logo" onClick={() => go('/')} aria-label="Tryst.link">
+            <img src={icons.logo} alt="Tryst.link" />
+          </button>
+          <div className="st__header-right">
+            <button
+              type="button"
+              className="st__theme"
+              aria-label="Toggle dark mode"
+              onClick={() => onNotice('Demostración: el modo oscuro no está conectado.')}
+            >
+              <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true">
+                <circle cx="10" cy="10" r="4" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                {[0, 45, 90, 135, 180, 225, 270, 315].map(a => (
+                  <line
+                    key={a}
+                    x1={10 + 6.4 * Math.cos((a * Math.PI) / 180)}
+                    y1={10 + 6.4 * Math.sin((a * Math.PI) / 180)}
+                    x2={10 + 8.4 * Math.cos((a * Math.PI) / 180)}
+                    y2={10 + 8.4 * Math.sin((a * Math.PI) / 180)}
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    strokeLinecap="round"
+                  />
+                ))}
+              </svg>
+            </button>
+            <button type="button" className="st__back" onClick={() => go('/')}>
+              Back to Tryst
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="st__main">
+        <div className="st__container">
+          <h1 className="st__h1">Current Tryst status</h1>
+
+          {/* Platform services: node 32:37 */}
+          <section className="st__card">
+            <h2>Platform services</h2>
+            <div className="st__banner">
+              <StatusTick />
+              Operational
+            </div>
+            <div className="st__rows">
+              {statusServices.map(x => (
+                <div className="st__row" key={x.name}>
+                  <div>
+                    <h3>{x.name}</h3>
+                    <p>{x.note}</p>
+                  </div>
+                  <span className="st__pill">Operational</span>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="st__link" onClick={() => onNotice('Demostración: el histórico de incidencias no está en el diseño.')}>
+              View incident history <span aria-hidden="true">→</span>
+            </button>
+          </section>
+
+          {/* Wait times: node 32:88 */}
+          <section className="st__card">
+            <h2>Wait times</h2>
+            <div className="st__banner">
+              <StatusTick />
+              Normal wait times
+            </div>
+            <div className="st__wait-head">
+              <h3>New profile approval</h3>
+              <span className="st__pill">Normal wait times</span>
+            </div>
+            <div className="st__note">
+              <p>
+                The median wait time for new profile approval is currently <strong>3 days</strong>.
+              </p>
+              <p className="st__spacer" aria-hidden="true" />
+              <p className="st__note-em">
+                Due to public holidays across the December period, we are working with a smaller support team. You may
+                experience delays between Dec 19th and Jan 6th.
+              </p>
+              <p className="st__note-em">
+                Need to get online soon? We recommend you submit your profile before the 19th December.
+              </p>
+              <p className="st__meta">
+                Last updated: <time>December 14, 2026 • 8:00 AM GMT-4</time> • Average wait: 3 days
+              </p>
+            </div>
+            <button type="button" className="st__link" onClick={() => go('/support/new')}>
+              View support history <span aria-hidden="true">→</span>
+            </button>
+          </section>
+        </div>
+      </main>
+
+      <footer className="st__footer">
+        <div className="st__footer-inner">
+          <button type="button" className="st__logo" onClick={() => go('/')} aria-label="Tryst.link">
+            <img src={icons.logoBig} alt="Tryst.link" />
+          </button>
+          <button type="button" className="st__foot-link" onClick={() => go('/support/new')}>
+            Help / Support
+          </button>
+          <div className="st__social">
+            {['Instagram', 'X', 'X', 'Bluesky', 'Campsite'].map((n, i) => (
+              <button
+                key={n + i}
+                type="button"
+                className="st__social-dot"
+                aria-label={n}
+                onClick={() => go('/p/social')}
+              />
+            ))}
+          </div>
+        </div>
+        <p className="st__copy">© 2018-2026 AssemblyFour</p>
+      </footer>
+    </div>
+  )
+}
 
 /* Páginas de texto (Legal Notices, Terms, Privacy…)                    */
 /* Plantilla tomada del node 2:2410: banda tintada con el título y una  */
@@ -2450,7 +2609,7 @@ function SignUpPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m
         <h2>Provider sign up</h2>
         <div className="join__note">
           <strong>Want to contact providers?</strong> Create a{' '}
-          <a href="#client" className="inline-link" onClick={e => e.preventDefault()}>client account</a> instead.
+          <L>client account</L> instead.
         </div>
 
         {done ? (
@@ -2491,9 +2650,7 @@ function SignUpPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m
               <p className="field__hint">
                 <span aria-hidden="true">ⓘ</span> 8 characters minimum. Make sure to set a <strong>strong, unique</strong>{' '}
                 password to protect your account.{' '}
-                <a href="#passwords" className="inline-link" onClick={e => e.preventDefault()}>
-                  Check out our password recommendations
-                </a>{' '}
+                <L to="/support/new">Check out our password recommendations</L>{' '}
                 for tips on creating and managing good passwords.
               </p>
             </div>
@@ -2580,6 +2737,10 @@ export default function App() {
     setRoute(routeFromPath(path))
     window.scrollTo({ top: 0 })
   }, [])
+
+  useEffect(() => {
+    setNavigate(go)
+  }, [go])
 
   useEffect(() => {
     const onPopState = () => setRoute(routeFromPath(window.location.pathname))
@@ -2755,6 +2916,8 @@ export default function App() {
     main = <SexWorkFaqPage go={go} onNotice={setNotice} />
   } else if (route.page === 'beginnings') {
     main = <BeginningsPage />
+  } else if (route.page === 'status') {
+    main = <StatusPage go={go} onNotice={setNotice} />
   } else if (route.page === 'login') {
     main = <LoginPage go={go} onNotice={setNotice} />
   } else if (route.page === 'signup') {
@@ -2772,11 +2935,11 @@ export default function App() {
 
   return (
     <div className="site">
-      {!['blog', 'client-guide'].includes(route.page) && (
+      {!['blog', 'client-guide', 'status'].includes(route.page) && (
         <Header go={go} />
       )}
-      <main className={['blog', 'client-guide'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
-      {!['blog', 'client-guide'].includes(route.page) && (
+      <main className={['blog', 'client-guide', 'status'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
+      {!['blog', 'client-guide', 'status'].includes(route.page) && (
         <Footer go={go} gender={filters.gender} onChangeGender={changeGender} />
       )}
 
