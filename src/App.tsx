@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import './App.css'
 import { icons } from './icons'
+import heroArt from './assets/figma/home-hero.png'
+import heroArtWide from './assets/figma/home-hero-wide.png'
 import {
   beginningsGoals,
   blogImages,
@@ -15,6 +17,7 @@ import {
 import type { BlogCard } from './pages'
 import {
   availabilityOptions,
+  categories,
   cityList,
   genderToCategory,
   profilesById,
@@ -31,6 +34,7 @@ import {
   interviews,
   photoFor,
   profiles,
+  sortOptions,
   supportColumns,
   testimonials,
 } from './data'
@@ -38,7 +42,9 @@ import type { Profile } from './data'
 
 /* In the Figma file the hero and footer logo <img> elements are empty (the
    file was imported from the web and those images were not embedded).
-   Their exact space is reserved so the layout matches the design. */
+   Their exact space is reserved so the layout matches the design.
+   Set to true to show local logo placeholders. */
+const SHOW_PLACEHOLDER_LOGOS = false
 
 /* ------------------------------------------------------------------ */
 /* Routing                                                             */
@@ -1700,6 +1706,13 @@ function ProfilePage({
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
   const categoryToGender: Record<string, string> = { Escort: 'Woman', Massage: 'Woman', BDSM: 'Woman' }
   const displayGender = profile.gender || categoryToGender[profile.category] || 'Woman'
+  const pronounForGender = (g: string): string => {
+    const k = g.toLowerCase()
+    if (k.includes('non-binary') || k.includes('non binary') || k.includes('nonbinary')) return 'Them'
+    if (k.includes('trans man') || k === 'man') return 'Him'
+    return 'Her'
+  }
+  const displayPronoun = profile.pronouns || pronounForGender(displayGender)
   const displayLastActive = profile.lastActive || (profile.availability === 'Today' ? 'Today' : profile.availability === 'Available' ? 'Today' : 'This week')
   const displayLocations = profile.locations || [profile.city.replace(/, US$/, ', United States').replace(/, (\w\w), /, (_, s) => `, ${s}, `)]
 
@@ -1751,8 +1764,14 @@ function ProfilePage({
             <button type="button" className={`profile__jumplink${activeSection === 'profile-rates' ? ' profile__jumplink--active' : ''}`} onClick={() => jumpTo('profile-rates')}>Rates</button>
             <button type="button" className={`profile__jumplink${activeSection === 'profile-contact' ? ' profile__jumplink--active' : ''}`} onClick={() => jumpTo('profile-contact')}>Contact</button>
           </div>
-          <button type="button" className="profile__fav-btn" onClick={onToggleSave}>
-            {saved ? '★' : '☆'} Favourite
+          <button type="button" className="profile__fav-btn" onClick={onToggleSave} aria-label="Favourite">
+            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true">
+              {saved
+                ? <path d="M3.612 15.443c-.386.198-.824-.149-.746-.592l.83-4.73L.173 6.765c-.329-.314-.158-.888.283-.95l4.898-.696L7.538.792c.197-.39.73-.39.927 0l2.184 4.327 4.898.696c.441.062.612.636.282.95l-3.522 3.356.83 4.73c.078.443-.36.79-.746.592L8 13.187l-4.389 2.256z"/>
+                : <path d="M2.866 14.85c-.078.444.36.791.746.593l4.39-2.256 4.389 2.256c.386.198.824-.149.746-.592l-.83-4.73 3.522-3.356c.33-.314.16-.888-.282-.95l-4.898-.696L8.465.792a.513.513 0 0 0-.927 0L5.354 5.12l-4.898.696c-.441.062-.612.636-.283.95l3.523 3.356-.83 4.73zm4.905-2.767-3.686 1.894.694-3.957a.56.56 0 0 0-.163-.505L1.71 6.745l4.052-.576a.53.53 0 0 0 .393-.288L8 2.223l1.847 3.658a.53.53 0 0 0 .393.288l4.052.575-2.906 2.77a.56.56 0 0 0-.163.506l.694 3.957-3.686-1.894a.5.5 0 0 0-.461 0z"/>
+              }
+            </svg>
+            Favourite
           </button>
         </div>
       </div>
@@ -1763,17 +1782,44 @@ function ProfilePage({
           <div className="profile__bio-col">
             <h1 className="profile__name">{profile.name}</h1>
             {profile.tagline && <p className="profile__tagline-red">{profile.tagline}</p>}
-            {profile.pronouns && <div className="profile__pronouns"><span className="profile__pronouns-badge">{profile.pronouns}</span> <span className="profile__pronouns-help" title="Pronouns">?</span></div>}
+            <div className="profile__pronouns">
+              <span className="profile__pronouns-badge">{displayPronoun}</span>
+              <a
+                className="profile__pronouns-help"
+                href="https://help.tryst.link/en-gb/14/147"
+                target="_blank"
+                rel="noreferrer"
+                title="Why is it important to use the correct pronouns?"
+                aria-label="Why is it important to use the correct pronouns?"
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="14" height="14" fill="currentColor" aria-hidden="true">
+                  <path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM169.8 165.3c7.9-22.3 29.1-37.3 52.8-37.3l58.3 0c34.9 0 63.1 28.3 63.1 63.1c0 22.6-12.1 43.5-31.7 54.8L280 264.4c-.2 13-10.9 23.6-24 23.6c-13.3 0-24-10.7-24-24l0-13.5c0-8.6 4.6-16.5 12.1-20.8l44.3-25.4c4.7-2.7 7.6-7.7 7.6-13.1c0-8.4-6.8-15.1-15.1-15.1l-58.3 0c-3.4 0-6.4 2.1-7.5 5.3l-.4 1.2c-4.4 12.5-18.2 19-30.6 14.6s-19-18.2-14.6-30.6l.4-1.2zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z" />
+                </svg>
+              </a>
+            </div>
             <div className="profile__body">{profile.description}</div>
           </div>
           <div className="profile__sidebar">
-            <span className="profile__badge profile__badge--active"><span className="profile__badge-dot" /> Last active {displayLastActive.toLowerCase()}</span>
+            <span className="profile__badge profile__badge--active">
+              <span className="profile__badge-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true"><path d="M256 0a256 256 0 1 1 0 512A256 256 0 1 1 256 0zM232 120l0 136c0 8 4 15.5 10.7 20l96 64c11 7.4 25.9 4.4 33.3-6.7s4.4-25.9-6.7-33.3L280 243.2 280 120c0-13.3-10.7-24-24-24s-24 10.7-24 24z"/></svg>
+              </span>
+              Last active&nbsp;{displayLastActive.toLowerCase()}
+            </span>
             {displayLocations.map(loc => (
               <button key={loc} type="button" className="profile__badge" onClick={demo(loc)}>
-                <span className="profile__badge-icon">&#8962;</span> {loc}
+                <span className="profile__badge-icon">
+                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" aria-hidden="true"><path d="M575.8 255.5c0 18-15 32.1-32 32.1l-32 0 .7 160.2c0 2.7-.2 5.4-.5 8.1l0 16.2c0 22.1-17.9 40-40 40l-16 0c-1.1 0-2.2 0-3.3-.1c-1.4 .1-2.8 .1-4.2 .1L416 512l-24 0c-22.1 0-40-17.9-40-40l0-24 0-64c0-17.7-14.3-32-32-32l-64 0c-17.7 0-32 14.3-32 32l0 64 0 24c0 22.1-17.9 40-40 40l-24 0-31.9 0c-1.5 0-3-.1-4.5-.2c-1.2 .1-2.4 .2-3.6 .2l-16 0c-22.1 0-40-17.9-40-40l0-112c0-.9 0-1.9 .1-2.8l0-69.7-32 0c-18 0-32-14-32-32.1c0-9 3-17 10-24L266.4 8c7-7 15-8 22-8s15 2 21 7L564.8 231.5c8 7 12 15 11 24z"/></svg>
+                </span>
+                {loc}
               </button>
             ))}
-            <span className="profile__badge"><span className="profile__badge-icon">&#9792;</span> {displayGender}</span>
+            <span className="profile__badge">
+              <span className="profile__badge-icon">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" aria-hidden="true"><path d="M192 144a112 112 0 1 1 0 224 112 112 0 1 1 0-224zm0 288a176 176 0 1 0 0-352 176 176 0 1 0 0 352z"/></svg>
+              </span>
+              {displayGender}
+            </span>
           </div>
         </div>
       </div>
@@ -2249,6 +2295,7 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
+  const activeCategory = route.category ? categories[route.category] : undefined
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters)
   const source = useMemo(() => {
     // Carousel "See all" routes use the real profile dataset, not the Figma
@@ -2289,6 +2336,8 @@ export default function App() {
   const profile = (route.profileId ? profilesById.get(route.profileId) : undefined) ?? profiles[0]
   const perPage = 24
   const realPages = Math.max(1, Math.ceil(results.length / perPage))
+  // `pages` kept as the real page total for callers outside the /search view
+  const pages = realPages
   // For /search we page through the real data by wrapping past the last page,
   // so clicking a cosmetic page beyond the real dataset still shows cards.
   const current = page

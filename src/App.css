@@ -2901,9 +2901,11 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 
 .profile__pronouns {
   margin-top: 20px;
-  margin-bottom: 20px;
+  margin-bottom: 48px;
   font-size: 14px;
   color: var(--ink);
+  text-align: center;
+  line-height: 1;
 }
 
 .profile__bio-col .profile__body {
@@ -2914,24 +2916,28 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 .profile__pronouns-badge {
   display: inline-block;
   background: var(--tint);
-  padding: 4px 10px;
-  border-radius: 2px;
+  padding: 4px 8px;
+  border-radius: 0;
   font-size: 14px;
   color: #495057;
+  white-space: nowrap;
+  margin-right: 4px;
 }
 
 .profile__pronouns-help {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  border: 1px solid var(--muted);
-  font-size: 10px;
-  color: var(--muted);
-  cursor: help;
+  color: var(--ink);
   vertical-align: middle;
+  margin-top: -2px;
+  text-decoration: none;
+}
+.profile__pronouns-help:hover { color: var(--red); }
+.profile__pronouns-help svg {
+  width: 14px;
+  height: 14px;
+  display: block;
 }
 
 .profile__body {
@@ -2950,21 +2956,29 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 4px;
+  gap: 0;
+  font-size: 0.875em;
+  line-height: 2.5;
 }
 
 .profile__badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 14px;
-  border: 1px solid #dee2e6;
+  gap: 4px;
+  padding: 4px 8px;
+  margin-bottom: 4px;
+  border: 0;
   border-radius: 4px;
-  font-size: 13px;
-  color: var(--ink-dark);
-  background: #fff;
+  font-size: 14px;
+  color: var(--ink);
+  background: var(--tint);
   white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  font-family: inherit;
 }
+
+button.profile__badge:hover { color: var(--red); }
 
 .profile__badge--active { color: var(--ink); }
 
@@ -2974,10 +2988,21 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   border-radius: 50%;
   background: #28a745;
   display: inline-block;
+  margin-right: 2px;
 }
 
 .profile__badge-icon {
-  font-size: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+}
+.profile__badge-icon svg {
+  height: 0.9em;
+  width: auto;
+  display: block;
+  fill: currentColor;
+  vertical-align: -0.125em;
 }
 
 /* Photo gallery – full width */
