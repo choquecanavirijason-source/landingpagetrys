@@ -7,11 +7,13 @@ export type FullProfile = {
   rates: { t: string; rows: { label: string; amount: string }[] }[]
   policies: { k: string; v: string }[]
   contact: { k: string; v: string }[]
+  tour: { city: string; dates: string; note: string }[]
 }
 
 export const fullProfiles: FullProfile[] = [
   {
     node: "31:7808",
+    tour: [],
     name: "Kimilicious",
     tagline: "GFE, VIP Down for Anything",
     pronouns: "She/Her",
@@ -53,6 +55,7 @@ export const fullProfiles: FullProfile[] = [
   },
   {
     node: "31:9596",
+    tour: [],
     name: "Abbie Bronsteinn",
     tagline: "Busty, inked, come play",
     pronouns: "She/Her/Hers",
@@ -99,6 +102,7 @@ export const fullProfiles: FullProfile[] = [
   },
   {
     node: "31:11408",
+    tour: [],
     name: "Angelina Thaimassage",
     tagline: "thai milf, finish me",
     pronouns: "She/Her/Hers",
@@ -149,6 +153,7 @@ export const fullProfiles: FullProfile[] = [
   },
   {
     node: "31:13221",
+    tour: [],
     name: "Esmeralda",
     tagline: "Sweet, classy, and playful.",
     pronouns: "She",
@@ -189,6 +194,9 @@ export const fullProfiles: FullProfile[] = [
   },
   {
     node: "31:16327",
+    tour: [
+      { city: "Raleigh, NC, US", dates: "Dec 4–11", note: "" },
+    ],
     name: "Nichole",
     tagline: "Perfectly Pretty All Natural",
     pronouns: "She",
@@ -222,6 +230,11 @@ export const fullProfiles: FullProfile[] = [
   },
   {
     node: "31:18141",
+    tour: [
+      { city: "Scottsdale, AZ, US", dates: "Dec 18–19", note: "Incall 1hr $1000 90min $1.500 2hrs $2.000 Outcall" },
+      { city: "Salt Lake City, UT, US", dates: "Dec 20–21", note: "Incall 1hr $1000 90min $1.500 2hrs $2.000 Outcall" },
+      { city: "Denver, CO, US", dates: "Dec 22–23", note: "Incall 1hr $1000 90min $1.500 2hrs $2.000 Outcall" },
+    ],
     name: "Alana Bay",
     tagline: "Blond Model",
     pronouns: "She",
@@ -274,6 +287,9 @@ export const fullProfiles: FullProfile[] = [
   },
   {
     node: "31:20195",
+    tour: [
+      { city: "Salt Lake City, UT, US", dates: "Dec 13–20", note: "One week only SLC! Availability from Sunday 12/13" },
+    ],
     name: "Sabrina Leo",
     tagline: "A Blonde Fantasy Comes to Life",
     pronouns: "She/Her",
@@ -335,6 +351,9 @@ export const fullProfiles: FullProfile[] = [
   },
   {
     node: "31:24121",
+    tour: [
+      { city: "Downey, CA, US", dates: "Dec 8–11", note: "Incall Available Always Outcall Ready" },
+    ],
     name: "𝕃𝔼𝕏𝕏𝕏𝕀",
     tagline: "𝒱ℐ𝒫 Latina (831) 348-7275",
     pronouns: "She/Her",

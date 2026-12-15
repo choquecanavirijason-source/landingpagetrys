@@ -4772,3 +4772,62 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   line-height: 22.4px;
   color: var(--ink);
 }
+
+/* =========================================================================
+   Tour Schedule de la ficha (nodes 31:7808 … 31:24121)
+   ========================================================================= */
+.profile__tour {
+  padding-top: 32px;
+}
+
+.profile__tour h2 {
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--red);
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 24px;
+  line-height: 28.8px;
+  color: var(--ink);
+}
+
+.profile__tour-list {
+  margin-top: 16px;
+  padding: 16px;
+  background: var(--tint);
+  border-radius: 4px;
+}
+
+.profile__tour-stop + .profile__tour-stop {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.profile__tour-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.profile__tour-city {
+  color: var(--red);
+  text-decoration: underline;
+  text-underline-position: from-font;
+  font-size: 16px;
+  line-height: 25.6px;
+}
+
+.profile__tour-dates {
+  font-size: 16px;
+  line-height: 25.6px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.profile__tour-note {
+  padding-top: 4px;
+  font-size: 14px;
+  line-height: 22.4px;
+  color: var(--muted);
+}

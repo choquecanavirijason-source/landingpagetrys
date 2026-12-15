@@ -1261,7 +1261,7 @@ function Footer({
     Home: '/',
     // 'Sign Up' y 'Login' deshabilitados por ahora: el login lo hace otro colega.
     // Sin destino => no redirigen. TODO: apuntar al dominio de login en .link.
-    Locations: '/search',
+    Locations: '/p/locations',
     'All Escorts': '/search',
     Blog: '/blog',
     'Sex Work FAQ': '/sex-work-faq',
@@ -1623,6 +1623,24 @@ function ProfilePage({
             </div>
           </div>
         )}
+
+        {/* Tour Schedule: nodes 31:7808 … 31:24121 del Figma */}
+        {fullProfileById[profile.id]?.tour.length ? (
+          <div className="profile__tour">
+            <h2>Tour Schedule</h2>
+            <div className="profile__tour-list">
+              {fullProfileById[profile.id].tour.map(t => (
+                <div className="profile__tour-stop" key={t.city + t.dates}>
+                  <div className="profile__tour-head">
+                    <span className="profile__tour-city">{t.city}</span>
+                    <strong className="profile__tour-dates">{t.dates}</strong>
+                  </div>
+                  {t.note && <p className="profile__tour-note">{t.note}</p>}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : null}
 
         {/* Políticas: nodes 31:7808 … 31:24121 del Figma */}
         {fullProfileById[profile.id]?.policies.length ? (
