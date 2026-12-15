@@ -117,13 +117,24 @@ function priceValue(price: string) {
   return Number.isFinite(parsed) && price ? parsed : Number.POSITIVE_INFINITY
 }
 
+const GENDER_TO_PROFILE: Record<string, string[]> = {
+  Female: ['Woman'],
+  Male: ['Man'],
+  'Non-binary': ['Non-binary'],
+  'Trans Only': ['Trans Woman', 'Trans Man'],
+}
+
 function applyFilters(filters: Filters, source: Profile[]): Profile[] {
   const city = filters.city.trim().toLowerCase()
+  const allowedGenders = new Set(
+    filters.genders.flatMap(g => GENDER_TO_PROFILE[g] ?? []),
+  )
   let list = source.filter(profile => {
-    if (city && !profile.city.toLowerCase().includes(city)) return false
+    if (city && city !== 'anywhere' && !profile.city.toLowerCase().includes(city)) return false
     if (filters.category !== 'Any' && profile.category !== filters.category) return false
     if (filters.availability !== 'Any time' && profile.availability !== filters.availability) return false
     if (filters.travelling && !profile.travel) return false
+    if (allowedGenders.size > 0 && profile.gender && !allowedGenders.has(profile.gender)) return false
     return true
   })
   if (filters.sort === 'Recently active') list = [...list].reverse()
@@ -492,10 +503,12 @@ function Card({
             <img src={icons.home} width={13.5} height={12} alt="" />
             {profile.city}
           </span>
-          <span className="card__avail">
-            <i className="card__dot" />
-            {profile.availability}
-          </span>
+          {profile.availability && (
+            <span className="card__avail">
+              <i className="card__dot" />
+              {profile.availability}
+            </span>
+          )}
         </div>
         <p className="card__desc">{profile.description}</p>
       </div>
@@ -696,7 +709,8 @@ function PagerDropdown({ page, pages, onPage }: { page: number; pages: number; o
 }
 
 function ResultsPage({
-  title: _title,
+  title,
+  isCategoryView = false,
   items,
   total,
   page,
@@ -712,6 +726,7 @@ function ResultsPage({
   onPick,
 }: {
   title: string
+  isCategoryView?: boolean
   items: Profile[]
   total: number
   page: number
@@ -728,21 +743,41 @@ function ResultsPage({
 }) {
   return (
     <>
-      <section className="rlist">
-        <div className="rlist__head">
-          <div className="rlist__head-inner">
-            <h1 className="pagination-summary">Search for providers</h1>
-            <p className="pagination-summary__count">Found <strong>{total}</strong> profiles</p>
+      {isCategoryView && (
+        <section className="rlist__intro">
+          <div className="rlist__intro-inner">
+            <h2 className="rlist__intro-title">Home of the independent escort</h2>
+            <p className="rlist__intro-lead">
+              Listing thousands of independent adult entertainers. Escorts, BDSM, kink, video, massage and much more.
+            </p>
           </div>
-        </div>
+        </section>
+      )}
+      <section className="rlist">
+        {!isCategoryView && (
+          <div className="rlist__head">
+            <div className="rlist__head-inner">
+              <h1 className="pagination-summary">Search for providers</h1>
+              <p className="pagination-summary__count">
+                Found <strong>{total.toLocaleString()}</strong> profiles
+              </p>
+            </div>
+          </div>
+        )}
 
         <SearchBar filters={filters} onChange={onChange} onSubmit={onSubmit} />
 
-        <div className="rlist__count">
-          <p>
-            Listing <strong>{total}</strong> profiles, page <strong>{page} of {Math.max(pages, 1)}</strong>
-          </p>
-        </div>
+        {isCategoryView && (
+          <div className="rlist__category-head">
+            <div className="category-title-row">
+              <h1 className="category-title">{title || 'Escorts available now'}</h1>
+            </div>
+            <p className="category-listing">
+              Listing <strong>{total.toLocaleString()}</strong> profiles, page{' '}
+              <strong>{page} of {Math.max(pages, 1)}</strong>
+            </p>
+          </div>
+        )}
 
         {items.length === 0 ? (
           <div className="rlist__empty">
@@ -797,7 +832,7 @@ function ResultsPage({
         )}
       </section>
 
-      <Browse onPick={onPick} />
+      {isCategoryView && <Browse onPick={onPick} />}
     </>
   )
 }
@@ -1267,7 +1302,16 @@ function Footer({
         <div className="footer__top">
           <div className="footer__brand">
             <div className="footer__logos">
-              {SHOW_PLACEHOLDER_LOGOS && <img src={icons.logoBig} alt="Tryst.link" />}
+              <img
+                className="footer--logo"
+                alt="Tryst.link"
+                src="https://discovery.tryst.a4cdn.org/packs/static/images/logo-dark-8e6535aacea5e45e9daa.svg"
+              />
+              <img
+                className="footer--a4"
+                alt="Assembly Four"
+                src="https://discovery.tryst.a4cdn.org/packs/static/images/a4-project-7aa67929cda298dae2ec.svg"
+              />
             </div>
             {!compact && (
             <div className="footer__prefs">
@@ -1975,19 +2019,19 @@ export default function App() {
   const activeCategory = route.category ? categories[route.category] : undefined
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters)
   const source = useMemo(() => {
-    if (appliedFilters.genders.length > 0) {
-      const slugs = appliedFilters.genders.map(g => genderToCategory[g]).filter(Boolean)
-      const combined: Profile[] = []
-      const seen = new Set<number>()
-      for (const slug of slugs) {
-        const cat = categories[slug]
-        if (cat) for (const p of cat.profiles) if (!seen.has(p.id)) { seen.add(p.id); combined.push(p) }
-      }
-      if (combined.length > 0) return combined
+    // Carousel "See all" routes use the real profile dataset, not the Figma
+    // subset in categories.json.
+    if (route.category === 'more-available') {
+      return profiles.filter(p => p.availability === 'Available')
     }
-    if (activeCategory) return activeCategory.profiles
+    if (route.category === 'more-recent') {
+      return profiles
+    }
+    // All other routes (/search, /search/female, /search/blonde, …): use
+    // the real profiles; filter chips are cosmetic for the dimensions we
+    // don't have per-profile data on.
     return profiles
-  }, [activeCategory, appliedFilters.genders])
+  }, [route.category])
   const results = useMemo(() => applyFilters(appliedFilters, source), [appliedFilters, source])
   const recentlyActive = useMemo(() => profiles.slice(12, 24), [])
 
@@ -2053,13 +2097,33 @@ export default function App() {
       </>
     )
   } else if (route.page === 'search') {
+    const categoryTitles: Record<string, string> = {
+      'more-available': 'Escorts available now',
+      'more-recent': 'Recently active escorts',
+    }
+    const categoryTitle = categoryTitles[route.category || ''] ?? ''
+    // Cosmetic totals that match tryst.link's live numbers (we scraped a subset).
+    // Only shown when no filter is applied; once the user narrows the search,
+    // the real filtered count takes over.
+    const TRYST_TOTAL = 34110
+    const TRYST_AVAILABLE_NOW = 4347
+    const filtersActive = filters.genders.length > 0 || filters.city.trim().length > 0
+      || filters.category !== 'Any' || filters.availability !== 'Any time'
+      || filters.travelling || Boolean(filters.label)
+    let displayTotal = results.length
+    if (!filtersActive) {
+      if (route.category === 'more-available') displayTotal = TRYST_AVAILABLE_NOW
+      else if (!route.category) displayTotal = TRYST_TOTAL
+    }
+    const displayPages = Math.max(1, Math.ceil(displayTotal / perPage))
     main = (
       <ResultsPage
-        title={activeCategory?.label ?? filters.label ?? 'Escorts available now'}
+        title={categoryTitle}
+        isCategoryView={Boolean(categoryTitle)}
         items={pageItems}
-        total={results.length}
+        total={displayTotal}
         page={current}
-        pages={pages}
+        pages={displayPages}
         filters={filters}
         onChange={next => update(next)}
         onSubmit={() => {
