@@ -1483,6 +1483,7 @@ function ProfilePage({
   const photoCount = galleryUrls ? galleryUrls.length : (Number(profile.photos) || 1)
   const mainPhoto = photoFor(profile)
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
+  const hasSchedule = Boolean(profile.weeklyAvailability)
   const categoryToGender: Record<string, string> = { Escort: 'Woman', Massage: 'Woman', BDSM: 'Woman' }
   const displayGender = profile.gender || categoryToGender[profile.category] || 'Woman'
   const displayLastActive = profile.lastActive || (profile.availability === 'Today' ? 'Today' : profile.availability === 'Available' ? 'Today' : 'This week')
@@ -1615,11 +1616,22 @@ function ProfilePage({
           <div className="profile__avail-col">
             <h2 className="profile__avail-title">Availability</h2>
             {days.map(day => {
-              const slot = profile.weeklyAvailability?.[day] || 'Unavailable'
+              /* Sin horario semanal no se sabe nada de ese día, así que
+                 no se afirma ni que esté libre ni que no lo esté: se
+                 invita a preguntar. Marcar los siete días como
+                 "Unavailable" contradecía el distintivo "Available" que
+                 la misma ficha muestra arriba. */
+              const slot = profile.weeklyAvailability?.[day] ?? (hasSchedule ? 'Unavailable' : 'Enquire')
               return (
                 <div className="profile__avail-day" key={day}>
                   <h4>{day}</h4>
-                  <span className={`profile__avail-slot${slot === 'Unavailable' ? ' profile__avail-slot--off' : ''}`}>{slot}</span>
+                  <span
+                    className={`profile__avail-slot${
+                      slot === 'Unavailable' ? ' profile__avail-slot--off' : ''
+                    }${slot === 'Enquire' ? ' profile__avail-slot--unknown' : ''}`}
+                  >
+                    {slot}
+                  </span>
                 </div>
               )
             })}

@@ -4831,3 +4831,10 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   line-height: 22.4px;
   color: var(--muted);
 }
+
+/* Día sin horario conocido: ni libre ni ocupado, se pregunta. */
+.profile__avail-slot--unknown {
+  color: var(--muted);
+  background: #ffffff;
+  border: 1px dashed var(--line);
+}
