@@ -2322,7 +2322,7 @@ function StatusPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m
           <button type="button" className="st__logo" onClick={() => go('/')} aria-label="Tryst.link">
             <img src={icons.logo} alt="Tryst.link" />
           </button>
-          <button type="button" className="st__foot-link" onClick={() => go('/support/new')}>
+          <button type="button" className="st__foot-link" onClick={() => go('/support')}>
             Help / Support
           </button>
           <div className="st__social">
@@ -3011,7 +3011,29 @@ function SignUpPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m
 }
 
 
-function DocPage({ title, blocks }: { title: string; blocks: DocBlock[] }) {
+/* En "Tryst around the world" cada sitio lleva a su búsqueda. El resto
+   de páginas de texto no tienen a dónde llevar, así que onPlace no se
+   les pasa y se pintan como siempre. */
+const noSonSitios = new Set(['Jump to', 'North America', 'Asia', 'Australia + NZ', 'Europe'])
+
+function DocPage({
+  title,
+  blocks,
+  onPlace,
+}: {
+  title: string
+  blocks: DocBlock[]
+  onPlace?: (place: string) => void
+}) {
+  /* "View all" hereda la región que lo precede, así que se resuelve antes
+     de pintar y no durante el render */
+  const regionDe: string[] = []
+  blocks.reduce((actual, b, i) => {
+    const siguiente = b.k === 'h3' ? b.t : actual
+    regionDe[i] = siguiente
+    return siguiente
+  }, '')
+
   return (
     <>
       <section className="docpage__head">
@@ -3020,13 +3042,35 @@ function DocPage({ title, blocks }: { title: string; blocks: DocBlock[] }) {
       <section className="docpage">
         <div className="docpage__body">
           {blocks.map((block, i) => {
-            if (block.k === 'h2') return <h2 key={i}>{block.t}</h2>
             if (block.k === 'h3') return <h3 key={i}>{block.t}</h3>
+            if (block.k === 'h2') {
+              const pais = block.t.startsWith('View all in ') ? block.t.slice(12) : ''
+              if (onPlace && pais) {
+                return (
+                  <h2 key={i}>
+                    <button type="button" className="docpage__place" onClick={() => onPlace(pais)}>
+                      {block.t}
+                    </button>
+                  </h2>
+                )
+              }
+              return <h2 key={i}>{block.t}</h2>
+            }
             if (block.k === 'li') return (
               <ul key={i}>
                 <li>{docText(block)}</li>
               </ul>
             )
+            if (onPlace && !noSonSitios.has(block.t)) {
+              const destino = block.t === 'View all' ? regionDe[i] : block.t
+              return (
+                <p key={i}>
+                  <button type="button" className="docpage__place" onClick={() => onPlace(destino)}>
+                    {block.t}
+                  </button>
+                </p>
+              )
+            }
             return <p key={i}>{docText(block)}</p>
           })}
         </div>
@@ -3114,6 +3158,11 @@ export default function App() {
     setSaved(items => (items.includes(id) ? items.filter(item => item !== id) : [...items, id]))
 
   const pickTag = (tag: string) => {
+    /* esta no es una categoría: es la página "Tryst around the world" */
+    if (tag === 'View all locations') {
+      go('/p/locations')
+      return
+    }
     const slug = tagToCategory[tag]
     setPage(1)
     setFilters(current => ({ ...emptyFilters, distance: current.distance, label: slug ? '' : tag }))
@@ -3266,7 +3315,34 @@ export default function App() {
     main = <SupportTicketPage go={go} onNotice={setNotice} />
   } else if (route.page === 'doc') {
     const doc = route.docSlug ? docPages[route.docSlug] : undefined
-    if (doc) main = <DocPage title={doc.title} blocks={doc.blocks} />
+    if (doc)
+      main = (
+        <DocPage
+          title={doc.title}
+          blocks={doc.blocks}
+          onPlace={
+            route.docSlug === 'locations'
+              ? place => {
+                  /* los países tienen su propio listado; buscarlos por
+                     ciudad daría cero, porque los perfiles guardan el
+                     país abreviado ("Syracuse, NY, US") */
+                  const slug = tagToCategory[place]
+                  setPage(1)
+                  if (slug) {
+                    setFilters({ ...emptyFilters })
+                    setAppliedFilters({ ...emptyFilters })
+                    go(`/search/${slug}`)
+                    return
+                  }
+                  const next = { ...emptyFilters, city: place }
+                  setFilters(next)
+                  setAppliedFilters(next)
+                  go('/search')
+                }
+              : undefined
+          }
+        />
+      )
   }
 
   return (
