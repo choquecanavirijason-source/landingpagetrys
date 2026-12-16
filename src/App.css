@@ -5475,3 +5475,188 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
     justify-self: center;
   }
 }
+
+/* =========================================================================
+   Support Centre (node 2:2)
+   Igual que Tryst Status, vive fuera del esqueleto del sitio: cabecera
+   gris claro con el buscador, cuatro temas y un pie propio.
+   ========================================================================= */
+.kb {
+  --kb-ink: #26313c;
+  --kb-muted: #5b6265;
+  --kb-nav: #7d8991;
+  --kb-line: #e3e8ed;
+  display: flex;
+  min-height: 100vh;
+  flex-direction: column;
+  background: #ffffff;
+  font-family: var(--sans);
+  color: var(--kb-ink);
+}
+
+/* cabecera: node 2:6, 142 px */
+.kb__header {
+  background: #f7f9fb;
+  border-bottom: 1px solid var(--kb-line);
+  padding: 5px 0 0;
+}
+
+.kb__bar {
+  height: 42px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.kb__logo img {
+  height: 32px;
+  width: auto;
+}
+
+/* navegación: node 2:11 */
+.kb__nav {
+  display: flex;
+  align-items: center;
+}
+
+.kb__nav button,
+.kb__foot-nav button {
+  padding: 7px 14px;
+  font-size: 14px;
+  line-height: 28px;
+  color: var(--kb-nav);
+}
+
+.kb__nav button:hover,
+.kb__foot-nav button:hover {
+  color: var(--kb-ink);
+  text-decoration: underline;
+}
+
+/* buscador: node 2:19, columna de 900 px */
+.kb__search-wrap {
+  padding: 14px 0 18px;
+  display: flex;
+  justify-content: center;
+}
+
+.kb__search {
+  width: 900px;
+  max-width: calc(100% - 24px);
+}
+
+.kb__search input {
+  width: 100%;
+  height: 48px;
+  padding: 0 24px;
+  background: #ffffff;
+  border: 1px solid var(--kb-line);
+  border-radius: 9999px;
+  font-size: 15px;
+  color: var(--kb-ink);
+}
+
+.kb__search input::placeholder {
+  color: #abb5c0;
+}
+
+.kb__search input:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
+}
+
+/* temas: node 2:33, cuatro de 230 con 10 de aire dentro */
+.kb__main {
+  flex: 1;
+  padding: 30px 0 40px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.kb__topics {
+  width: 920px;
+  max-width: 100%;
+  padding: 0 2px;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.kb__topic {
+  margin: 10px;
+  height: 159px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  background: #ffffff;
+  border: 1px solid var(--kb-line);
+  border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(38, 49, 60, 0.08);
+  text-align: center;
+}
+
+.kb__topic:hover {
+  border-color: var(--red);
+  box-shadow: 0 2px 8px rgba(38, 49, 60, 0.12);
+}
+
+.kb__topic-icon {
+  flex: 1;
+}
+
+.kb__topic-name {
+  font-size: 15px;
+  line-height: 24px;
+  color: var(--kb-ink);
+}
+
+/* pie: node 2:69 */
+.kb__footer {
+  background: #f9fafb;
+  border-top: 1px solid var(--kb-line);
+}
+
+.kb__footer-inner {
+  width: 900px;
+  max-width: 100%;
+  min-height: 66px;
+  margin: 0 auto;
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.kb__copy,
+.kb__lang {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--kb-muted);
+}
+
+.kb__lang {
+  padding: 5px 12px;
+  border: 1px solid var(--kb-line);
+  border-radius: 4px;
+  background: #ffffff;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+@media (max-width: 860px) {
+  .kb__topics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .kb__bar {
+    flex-direction: column;
+    height: auto;
+    gap: 8px;
+  }
+}

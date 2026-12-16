@@ -56,7 +56,8 @@ type Route = {
   page:
     | 'home' | 'search' | 'profile'
     | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings'
-    | 'doc' | 'support' | 'login' | 'signup' | 'password' | 'confirmation' | 'status'
+    | 'doc' | 'support' | 'support-centre'
+    | 'login' | 'signup' | 'password' | 'confirmation' | 'status'
   profileId?: number
   category?: string
   docSlug?: string
@@ -72,7 +73,8 @@ function routeFromPath(path: string): Route {
   const searchMatch = path.match(/^\/search\/([a-z0-9-]+)/)
   if (searchMatch) return { page: 'search', category: searchMatch[1] }
   if (path.startsWith('/search')) return { page: 'search' }
-  if (path.startsWith('/support')) return { page: 'support' }
+  if (path.startsWith('/support/new')) return { page: 'support' }
+  if (path.startsWith('/support')) return { page: 'support-centre' }
   if (path.startsWith('/login')) return { page: 'login' }
   if (path.startsWith('/sign-up')) return { page: 'signup' }
   if (path.startsWith('/password')) return { page: 'password' }
@@ -1301,11 +1303,13 @@ function Footer({
   go,
   gender,
   onChangeGender,
+  onCity,
   compact = false,
 }: {
   go: (path: string) => void
   gender: string
   onChangeGender: () => void
+  onCity: (city: string) => void
   compact?: boolean
 }) {
   const linkTarget: Record<string, string> = {
@@ -1328,7 +1332,7 @@ function Footer({
     'Anti-Exploitation Policy': '/p/anti-exploitation',
     Social: '/p/social',
     'Tryst Status': '/p/tryst-status',
-    'Help / Support': '/support/new',
+    'Help / Support': '/support',
     /* sin pantalla propia en el Figma: van a la más cercana que sí existe */
     'Backpage Alternatives': '/search',
     Resources: '/sex-work-faq',
@@ -1395,7 +1399,9 @@ function Footer({
               href="/search"
               onClick={event => {
                 event.preventDefault()
-                go('/search')
+                /* "Melbourne escorts" -> busca en Melbourne. Antes los once
+                   enlaces llevaban al mismo listado sin filtrar. */
+                onCity(city.replace(/ escorts$/i, ''))
               }}
             >
               {city}
@@ -2076,7 +2082,7 @@ function SupportTicketPage({ go, onNotice }: { go: (path: string) => void; onNot
         <h1>Raise a new support ticket</h1>
         <div className="ticket__intro">
           <p>
-            Check out our <L>Support Centre</L> for step-by-step guides and answers to common questions, or{' '}
+            Check out our <L to="/support">Support Centre</L> for step-by-step guides and answers to common questions, or{' '}
             <L to="/p/tryst-status">Current Tryst Status</L> for some information on wait times and outages.
           </p>
           <p>
@@ -2295,7 +2301,7 @@ function StatusPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m
       <footer className="st__footer">
         <div className="st__footer-inner">
           <button type="button" className="st__logo" onClick={() => go('/')} aria-label="Tryst.link">
-            <img src={icons.logoBig} alt="Tryst.link" />
+            <img src={icons.logo} alt="Tryst.link" />
           </button>
           <button type="button" className="st__foot-link" onClick={() => go('/support/new')}>
             Help / Support
@@ -2313,6 +2319,100 @@ function StatusPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m
           </div>
         </div>
         <p className="st__copy">© 2018-2026 AssemblyFour</p>
+      </footer>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Support Centre (node 2:2)                                            */
+/* ------------------------------------------------------------------ */
+/* Otra piel más: el centro de ayuda vive aparte del sitio, con su
+   propia cabecera y su propio pie, igual que Tryst Status. */
+const kbTopics = ['Providers', 'Clients', 'FAQ', 'Account Security']
+
+function SupportCentrePage({ go, onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
+  const [query, setQuery] = useState('')
+
+  return (
+    <div className="kb">
+      <header className="kb__header">
+        <div className="kb__bar">
+          <button type="button" className="kb__logo" onClick={() => go('/')} aria-label="Tryst.link">
+            <img src={icons.logoBig} alt="Tryst.link" />
+          </button>
+          <nav className="kb__nav">
+            <button type="button" onClick={() => go('/')}>
+              Back to Tryst.link
+            </button>
+            <button type="button" onClick={() => go('/support')}>
+              Support Centre Home
+            </button>
+            <button type="button" onClick={() => go('/support/new')}>
+              Ask for help
+            </button>
+          </nav>
+        </div>
+        <div className="kb__search-wrap">
+          <form
+            className="kb__search"
+            onSubmit={event => {
+              event.preventDefault()
+              onNotice(
+                query.trim()
+                  ? `Demostración: no hay buscador de ayuda detrás de “${query.trim()}”.`
+                  : 'Escribe algo para buscar.',
+              )
+            }}
+          >
+            <label className="sr-only" htmlFor="kb-q">
+              How can we help you?
+            </label>
+            <input
+              id="kb-q"
+              type="search"
+              placeholder="How can we help you? Search for an answer or a topic..."
+              value={query}
+              onChange={event => setQuery(event.target.value)}
+            />
+          </form>
+        </div>
+      </header>
+
+      <main className="kb__main">
+        <div className="kb__topics">
+          {kbTopics.map(t => (
+            <button
+              type="button"
+              className="kb__topic"
+              key={t}
+              onClick={() => onNotice(`Demostración: la sección “${t}” no está en el diseño.`)}
+            >
+              {/* en el archivo hay un icono aquí arriba que la captura
+                  de html.to.design no trajo */}
+              <span className="kb__topic-icon" aria-hidden="true" />
+              <span className="kb__topic-name">{t}</span>
+            </button>
+          ))}
+        </div>
+      </main>
+
+      <footer className="kb__footer">
+        <div className="kb__footer-inner">
+          <span className="kb__copy">© Assembly Four</span>
+          <nav className="kb__foot-nav">
+            <button type="button" onClick={() => go('/')}>
+              Tryst.link
+            </button>
+            <button type="button" onClick={() => go('/support')}>
+              Support Centre
+            </button>
+            <button type="button" onClick={() => go('/support/new')}>
+              Ask for help
+            </button>
+          </nav>
+          <span className="kb__lang">English (United Kingdom)</span>
+        </div>
       </footer>
     </div>
   )
@@ -2916,6 +3016,8 @@ export default function App() {
     main = <SexWorkFaqPage go={go} onNotice={setNotice} />
   } else if (route.page === 'beginnings') {
     main = <BeginningsPage />
+  } else if (route.page === 'support-centre') {
+    main = <SupportCentrePage go={go} onNotice={setNotice} />
   } else if (route.page === 'status') {
     main = <StatusPage go={go} onNotice={setNotice} />
   } else if (route.page === 'login') {
@@ -2935,12 +3037,26 @@ export default function App() {
 
   return (
     <div className="site">
-      {!['blog', 'client-guide', 'status'].includes(route.page) && (
+      {!['blog', 'client-guide', 'status', 'support-centre'].includes(route.page) && (
         <Header go={go} />
       )}
-      <main className={['blog', 'client-guide', 'status'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
-      {!['blog', 'client-guide', 'status'].includes(route.page) && (
-        <Footer go={go} gender={filters.gender} onChangeGender={changeGender} />
+      <main className={['blog', 'client-guide', 'status', 'support-centre'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
+      {!['blog', 'client-guide', 'status', 'support-centre'].includes(route.page) && (
+        <Footer
+          go={go}
+          gender={filters.gender}
+          onChangeGender={changeGender}
+          onCity={city => {
+            /* hay dos estados: el del formulario y el que de verdad
+               filtra. Hay que poner los dos, o la ciudad se escribe
+               en la caja pero los resultados salen sin filtrar. */
+            const next = { ...emptyFilters, city }
+            setFilters(next)
+            setAppliedFilters(next)
+            setPage(1)
+            go('/search')
+          }}
+        />
       )}
 
       {ageState !== 'agreed' && (
