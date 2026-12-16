@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { FormEvent, ReactNode } from 'react'
+import type { FormEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import './App.css'
 import { icons } from './icons'
 import heroArt from './assets/figma/home-hero.png'
@@ -53,7 +53,7 @@ const SHOW_PLACEHOLDER_LOGOS = false
 type Route = {
   page:
     | 'home' | 'search' | 'profile'
-    | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings'
+    | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings' | 'locations'
   profileId?: number
   profileHref?: string
   category?: string
@@ -73,9 +73,11 @@ function routeFromPath(path: string): Route {
   if (pathname.startsWith('/blog')) return { page: 'blog' }
   if (pathname.startsWith('/sex-work-faq')) return { page: 'sex-work-faq' }
   if (pathname.startsWith('/about/beginnings')) return { page: 'beginnings' }
+  if (pathname.startsWith('/locations')) return { page: 'locations' }
   const searchMatch = pathname.match(/^\/search\/([a-z0-9-]+)/)
   if (searchMatch) return { page: 'search', category: searchMatch[1], pageNumber }
   if (pathname.startsWith('/search')) return { page: 'search', pageNumber }
+  if (pathname.startsWith('/escorts')) return { page: 'search', category: 'all-escorts', pageNumber }
   return { page: 'home' }
 }
 
@@ -1508,15 +1510,28 @@ function Footer({
   compact?: boolean
 }) {
   const linkTarget: Record<string, string> = {
-    Home: '/',
     // 'Sign Up' y 'Login' deshabilitados por ahora: el login lo hace otro colega.
-    // Sin destino => no redirigen. TODO: apuntar al dominio de login en .link.
-    Locations: '/search',
-    'All Escorts': '/search',
-    Blog: '/blog',
+    Home: '/',
+    'Memberships & Pricing': '/memberships',
+    Locations: '/locations',
+    'All Escorts': '/escorts',
+    'Backpage Alternatives': '/blog/best-backpage-alternatives-that-real-escorts-actually-use-written-by-an-escort/',
+    Blog: '/blog/',
+    'TLC Donation Matching': '/tlc-donation-matching',
+    Resources: '/blog/sex-work-resources/',
+    '#AcceptanceMatters': 'https://www.acceptancematters.org/',
+    'Escort Terms': '/blog/escort-terms-owo-fbsm-bbbj/',
+    'Tryst.link FAQ': '/faq',
     'Sex Work FAQ': '/sex-work-faq',
-    About: '/about/beginnings',
+    'Help / Support': '/en-gb',
+    About: '/about',
+    Social: '/social',
+    Terms: '/terms',
+    Privacy: '/privacy',
+    'Legal Notices': '/legal-notices',
+    'Anti-Exploitation Policy': '/anti-exploitation',
   }
+  const isExternal = (url: string) => /^https?:\/\//i.test(url)
 
   return (
     <footer className={`footer${compact ? ' footer--compact' : ''}`}>
@@ -1560,19 +1575,26 @@ function Footer({
               <nav className="footer__nav" key={group.title}>
                 <h3>{group.title}</h3>
                 <ul>
-                  {group.items.map(item => (
-                    <li key={item}>
-                      <a
-                        href={linkTarget[item] ?? '#'}
-                        onClick={event => {
-                          event.preventDefault()
-                          if (linkTarget[item]) go(linkTarget[item])
-                        }}
-                      >
-                        {item}
-                      </a>
-                    </li>
-                  ))}
+                  {group.items.map(item => {
+                    const url = linkTarget[item]
+                    const external = url && isExternal(url)
+                    return (
+                      <li key={item}>
+                        <a
+                          href={url ?? '#'}
+                          target={external ? '_blank' : undefined}
+                          rel={external ? 'noreferrer' : undefined}
+                          onClick={event => {
+                            if (external) return
+                            event.preventDefault()
+                            if (url) go(url)
+                          }}
+                        >
+                          {item}
+                        </a>
+                      </li>
+                    )
+                  })}
                 </ul>
               </nav>
             ))}
@@ -2309,6 +2331,84 @@ function SexWorkFaqPage({ go, onNotice }: { go: (path: string) => void; onNotice
 /* ------------------------------------------------------------------ */
 /* The beginnings of Tryst (node 27:7564)                              */
 /* ------------------------------------------------------------------ */
+type LocationCity = { name: string; href: string }
+type LocationRegion = { name: string | null; href: string | null; cities: LocationCity[] }
+type LocationCountry = { name: string; href: string; regions: LocationRegion[] }
+type LocationContinent = { id: string; name: string; countries: LocationCountry[] }
+import locationsData from './locations.json'
+
+function LocationsPage({ go }: { go: (path: string) => void }) {
+  const continents = locationsData as LocationContinent[]
+  const jump = (id: string) => (e: ReactMouseEvent) => {
+    e.preventDefault()
+    document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' })
+  }
+  const nav = (path: string) => (e: ReactMouseEvent) => {
+    e.preventDefault()
+    go(path)
+  }
+  return (
+    <section className="locations-page">
+      <div className="locations-page__hero">
+        <div className="wrap-1320">
+          <h1>Tryst around the world</h1>
+        </div>
+      </div>
+      <nav className="locations-page__jumpbar">
+        <div className="wrap-1320 locations-page__jumpbar-inner">
+          <span className="locations-page__jumpbar-label">Jump to</span>
+          {continents.map(c => (
+            <a key={c.id} className="locations-page__jumplink" href={`#${c.id}`} onClick={jump(c.id)}>{c.name}</a>
+          ))}
+        </div>
+      </nav>
+      {continents.map(continent => (
+        <section className="locations-page__continent" key={continent.id}>
+          <div className="wrap-1320">
+            <h2 id={continent.id} className="locations-page__continent-title">{continent.name}</h2>
+            {continent.countries.map(country => (
+              <div className="locations-page__country" key={country.href}>
+                <div className="locations-page__country-head">
+                  <h3>{country.name}</h3>
+                  <a className="locations-page__view-all" href={country.href} onClick={nav(country.href)}>View all in {country.name}</a>
+                </div>
+                <div className="locations-page__regions">
+                  {country.regions.map((region, idx) => (
+                    <div className="locations-page__region" key={region.name ?? `${country.href}-${idx}`}>
+                      {region.name && region.href && (
+                        <div className="locations-page__region-head">
+                          <h4>{region.name}</h4>
+                          <a className="locations-page__view-all" href={region.href} onClick={nav(region.href)}>View all</a>
+                        </div>
+                      )}
+                      <ul className="locations-page__city-list">
+                        {region.cities.map(city => (
+                          <li key={city.href}><a href={city.href} onClick={nav(city.href)}>{city.name}</a></li>
+                        ))}
+                      </ul>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      ))}
+      <div className="locations-page__artwork">
+        <img
+          src="https://discovery.tryst.a4cdn.org/packs/static/images/tryst-exoticcancer-0de86512fee43662c172.png"
+          alt="Exchange"
+          loading="lazy"
+        />
+        <p>
+          Artwork by{' '}
+          <a href="https://www.exoticcancer.com" target="_blank" rel="noreferrer noopener">Exotic Cancer</a>
+        </p>
+      </div>
+    </section>
+  )
+}
+
 function BeginningsPage() {
   return (
     <>
@@ -2430,7 +2530,7 @@ export default function App() {
     if (route.category === 'more-available') {
       return profiles.filter(p => p.availability === 'Available')
     }
-    if (route.category === 'more-recent') {
+    if (route.category === 'more-recent' || route.category === 'all-escorts') {
       return profiles
     }
     // All other routes (/search, /search/female, /search/blonde, …): use
@@ -2513,6 +2613,7 @@ export default function App() {
     const categoryTitles: Record<string, string> = {
       'more-available': 'Escorts available now',
       'more-recent': 'Recently active escorts',
+      'all-escorts': 'All escorts',
     }
     const categoryTitle = categoryTitles[route.category || ''] ?? ''
     // Cosmetic totals that match tryst.link's live numbers (we scraped a subset).
@@ -2526,7 +2627,7 @@ export default function App() {
     let displayTotal = results.length
     if (!filtersActive) {
       if (route.category === 'more-available') displayTotal = TRYST_AVAILABLE_NOW
-      else if (!route.category) displayTotal = TRYST_TOTAL
+      else if (route.category === 'all-escorts' || !route.category) displayTotal = TRYST_TOTAL
     }
     const displayPages = Math.max(1, Math.ceil(displayTotal / perPage))
     main = (
@@ -2550,7 +2651,9 @@ export default function App() {
         onOpen={openProfileId}
         onPage={next => {
           setPage(next)
-          const base = route.category ? `/search/${route.category}` : '/search'
+          const base = route.category === 'all-escorts'
+            ? '/escorts'
+            : route.category ? `/search/${route.category}` : '/search'
           window.history.pushState({}, '', next === 1 ? base : `${base}?page=${next}`)
           window.scrollTo({ top: 0 })
         }}
@@ -2602,6 +2705,8 @@ export default function App() {
     main = <SexWorkFaqPage go={go} onNotice={setNotice} />
   } else if (route.page === 'beginnings') {
     main = <BeginningsPage />
+  } else if (route.page === 'locations') {
+    main = <LocationsPage go={go} />
   }
 
   return (
@@ -2618,7 +2723,7 @@ export default function App() {
       <nav className="beeline__mobile-footer mobile-only" aria-label="Mobile">
         <ul className="beeline__mobile-footer-container">
           <li>
-            <a className="beeline__mobile-footer-link" href="/search" onClick={nav(go, '/search')}>
+            <a className="beeline__mobile-footer-link" href="/escorts" onClick={nav(go, '/escorts')}>
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" className="beeline__mobile-footer-link-icon" aria-hidden="true">
                 <path d="M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z" />
               </svg>
@@ -2668,7 +2773,7 @@ export default function App() {
             <a
               className="beeline__anchor beeline__anchor--memberships beeline__anchor--with-icon beeline__anchor--large"
               href="/memberships"
-              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Memberships & Pricing') }}
+              onClick={e => { e.preventDefault(); setMenuOpen(false); go('/memberships') }}
             >
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
                 <path d="M64 64C28.7 64 0 92.7 0 128L0 384c0 35.3 28.7 64 64 64l448 0c35.3 0 64-28.7 64-64l0-256c0-35.3-28.7-64-64-64L64 64zM272 192l224 0c8.8 0 16 7.2 16 16s-7.2 16-16 16l-224 0c-8.8 0-16-7.2-16-16s7.2-16 16-16zM256 304c0-8.8 7.2-16 16-16l224 0c8.8 0 16 7.2 16 16s-7.2 16-16 16l-224 0c-8.8 0-16-7.2-16-16zM164 152l0 13.9c7.5 1.2 14.6 2.9 21.1 4.7c10.7 2.8 17 13.8 14.2 24.5s-13.8 17-24.5 14.2c-11-2.9-21.6-5-31.2-5.2c-7.9-.1-16 1.8-21.5 5c-4.8 2.8-6.2 5.6-6.2 9.3c0 1.8 .1 3.5 5.3 6.7c6.3 3.8 15.5 6.7 28.3 10.5l.7 .2c11.2 3.4 25.6 7.7 37.1 15c12.9 8.1 24.3 21.3 24.6 41.6c.3 20.9-10.5 36.1-24.8 45c-7.2 4.5-15.2 7.3-23.2 9l0 13.8c0 11-9 20-20 20s-20-9-20-20l0-14.6c-10.3-2.2-20-5.5-28.2-8.4c-2.1-.7-4.1-1.4-6.1-2.1c-10.5-3.5-16.1-14.8-12.6-25.3s14.8-16.1 25.3-12.6c2.5 .8 4.9 1.7 7.2 2.4c13.6 4.6 24 8.1 35.1 8.5c8.6 .3 16.5-1.6 21.4-4.7c4.1-2.5 6-5.5 5.9-10.5c0-2.9-.8-5-5.9-8.2c-6.3-4-15.4-6.9-28-10.7l-1.7-.5c-10.9-3.3-24.6-7.4-35.6-14c-12.7-7.7-24.6-20.5-24.7-40.7c-.1-21.1 11.8-35.7 25.8-43.9c6.9-4.1 14.5-6.8 22.2-8.5l0-14c0-11 9-20 20-20s20 9 20 20z" />
@@ -2680,7 +2785,7 @@ export default function App() {
             <a
               className="beeline__anchor beeline__anchor--locations beeline__anchor--with-icon beeline__anchor--large"
               href="/locations"
-              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Locations') }}
+              onClick={e => { e.preventDefault(); setMenuOpen(false); go('/locations') }}
             >
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
                 <path d="M320 64A64 64 0 1 0 192 64a64 64 0 1 0 128 0zm-96 96c-35.3 0-64 28.7-64 64l0 48c0 17.7 14.3 32 32 32l1.8 0 11.1 99.5c1.8 16.2 15.5 28.5 31.8 28.5l38.7 0c16.3 0 30-12.3 31.8-28.5L318.2 304l1.8 0c17.7 0 32-14.3 32-32l0-48c0-35.3-28.7-64-64-64l-64 0zM132.3 394.2c13-2.4 21.7-14.9 19.3-27.9s-14.9-21.7-27.9-19.3c-32.4 5.9-60.9 14.2-82 24.8c-10.5 5.3-20.3 11.7-27.8 19.6C6.4 399.5 0 410.5 0 424c0 21.4 15.5 36.1 29.1 45c14.7 9.6 34.3 17.3 56.4 23.4C130.2 504.7 190.4 512 256 512s125.8-7.3 170.4-19.6c22.1-6.1 41.8-13.8 56.4-23.4c13.7-8.9 29.1-23.6 29.1-45c0-13.5-6.4-24.5-14-32.6c-7.5-7.9-17.3-14.3-27.8-19.6c-21-10.6-49.5-18.9-82-24.8c-13-2.4-25.5 6.3-27.9 19.3s6.3 25.5 19.3 27.9c30.2 5.5 53.7 12.8 69 20.5c3.2 1.6 5.8 3.1 7.9 4.5c3.6 2.4 3.6 7.2 0 9.6c-8.8 5.7-23.1 11.8-43 17.3C374.3 457 318.5 464 256 464s-118.3-7-157.7-17.9c-19.9-5.5-34.2-11.6-43-17.3c-3.6-2.4-3.6-7.2 0-9.6c2.1-1.4 4.8-2.9 7.9-4.5c15.3-7.7 38.8-14.9 69-20.5z" />
@@ -2692,7 +2797,7 @@ export default function App() {
             <a
               className="beeline__anchor beeline__anchor--tlc_donation_matching beeline__anchor--with-icon beeline__anchor--large"
               href="/tlc-donation-matching"
-              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: TLC donation matching') }}
+              onClick={e => { e.preventDefault(); setMenuOpen(false); go('/tlc-donation-matching') }}
             >
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
                 <path d="M163.9 136.9c-29.4-29.8-29.4-78.2 0-108s77-29.8 106.4 0l17.7 18 17.7-18c29.4-29.8 77-29.8 106.4 0s29.4 78.2 0 108L310.5 240.1c-6.2 6.3-14.3 9.4-22.5 9.4s-16.3-3.1-22.5-9.4L163.9 136.9zM568.2 336.3c13.1 17.8 9.3 42.8-8.5 55.9L433.1 485.5c-23.4 17.2-51.6 26.5-80.7 26.5L192 512 32 512c-17.7 0-32-14.3-32-32l0-64c0-17.7 14.3-32 32-32l36.8 0 44.9-36c22.7-18.2 50.9-28 80-28l78.3 0 16 0 64 0c17.7 0 32 14.3 32 32s-14.3 32-32 32l-64 0-16 0c-8.8 0-16 7.2-16 16s7.2 16 16 16l120.6 0 119.7-88.2c17.8-13.1 42.8-9.3 55.9 8.5zM193.6 384l-.9 0c.3 0 .6 0 .9 0z" />
@@ -2704,7 +2809,7 @@ export default function App() {
             <a
               className="beeline__anchor beeline__anchor--sex_work_resources beeline__anchor--with-icon beeline__anchor--large"
               href="/blog/sex-work-resources/"
-              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Resources') }}
+              onClick={e => { e.preventDefault(); setMenuOpen(false); go('/blog/sex-work-resources/') }}
             >
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
                 <path d="M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM216 336l24 0 0-64-24 0c-13.3 0-24-10.7-24-24s10.7-24 24-24l48 0c13.3 0 24 10.7 24 24l0 88 8 0c13.3 0 24 10.7 24 24s-10.7 24-24 24l-80 0c-13.3 0-24-10.7-24-24s10.7-24 24-24zm40-208a32 32 0 1 1 0 64 32 32 0 1 1 0-64z" />
@@ -2713,17 +2818,18 @@ export default function App() {
             </a>
             <ul className="beeline__link-list">
               <li><a className="beeline__anchor beeline__anchor--blog" href="/blog" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/blog') }}>Tryst Blog</a></li>
-              <li><a className="beeline__anchor beeline__anchor--sex_work_resources" href="/blog/sex-work-resources/" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Resources') }}>Resources</a></li>
-              <li><a className="beeline__anchor beeline__anchor--client_guide" href="/blog/client-resources" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/blog/client-resources') }}>Good Client Guide</a></li>
+              <li><a className="beeline__anchor beeline__anchor--sex_work_resources" href="/blog/sex-work-resources/" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/blog/sex-work-resources/') }}>Resources</a></li>
+              <li><a className="beeline__anchor beeline__anchor--client_guide" href="/blog/escort-terms-owo-fbsm-bbbj/" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/blog/escort-terms-owo-fbsm-bbbj/') }}>Good Client Guide</a></li>
               <li><a className="beeline__anchor beeline__anchor--sex_work_faq" href="/sex-work-faq" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/sex-work-faq') }}>Sex work FAQ</a></li>
-              <li><a className="beeline__anchor beeline__anchor--faq" href="/faq" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Tryst.link FAQ') }}>Tryst.link FAQ</a></li>
+              <li><a className="beeline__anchor beeline__anchor--faq" href="/faq" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/faq') }}>Tryst.link FAQ</a></li>
+              <li><a className="beeline__anchor" href="https://www.acceptancematters.org/" target="_blank" rel="noreferrer" onClick={() => setMenuOpen(false)}>Acceptance Matters</a></li>
             </ul>
           </li>
           <li>
             <a
               className="beeline__anchor beeline__anchor--about beeline__anchor--with-icon beeline__anchor--large"
               href="/about"
-              onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Platform') }}
+              onClick={e => { e.preventDefault(); setMenuOpen(false); go('/about') }}
             >
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 384 512" aria-hidden="true" className="beeline__icon beeline__icon--mobile-drawer" height="24">
                 <path d="M272 384c9.6-31.9 29.5-59.1 49.2-86.2c5.2-7.1 10.4-14.2 15.4-21.4c19.8-28.5 31.4-63 31.4-100.3C368 78.8 289.2 0 192 0S16 78.8 16 176c0 37.3 11.6 71.9 31.4 100.3c5 7.2 10.2 14.3 15.4 21.4c19.8 27.1 39.7 54.4 49.2 86.2l160 0zM192 512c44.2 0 80-35.8 80-80l0-16-160 0 0 16c0 44.2 35.8 80 80 80zM112 176c0 8.8-7.2 16-16 16s-16-7.2-16-16c0-61.9 50.1-112 112-112c8.8 0 16 7.2 16 16s-7.2 16-16 16c-44.2 0-80 35.8-80 80z" />
@@ -2731,11 +2837,9 @@ export default function App() {
               Platform
             </a>
             <ul className="beeline__link-list">
-              <li><a className="beeline__anchor beeline__anchor--support_root" href="/help" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Knowledge Base') }}>Knowledge Base</a></li>
-              <li><a className="beeline__anchor beeline__anchor--new_support" href="/support/new" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Contact Tryst Support') }}>Contact Tryst Support</a></li>
-              <li><a className="beeline__anchor beeline__anchor--new_feedback" href="/support/new?type=feedback" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Feedback') }}>Feedback</a></li>
-              <li><a className="beeline__anchor beeline__anchor--about" href="/about" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: About') }}>About</a></li>
-              <li><a className="beeline__anchor beeline__anchor--social" href="/social" onClick={e => { e.preventDefault(); setMenuOpen(false); setNotice('Demo: Social') }}>Social</a></li>
+              <li><a className="beeline__anchor beeline__anchor--support_root" href="/en-gb" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/en-gb') }}>Knowledge Base</a></li>
+              <li><a className="beeline__anchor beeline__anchor--about" href="/about" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/about') }}>About</a></li>
+              <li><a className="beeline__anchor beeline__anchor--social" href="/social" onClick={e => { e.preventDefault(); setMenuOpen(false); go('/social') }}>Social</a></li>
             </ul>
           </li>
         </ul>
