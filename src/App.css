@@ -5820,3 +5820,173 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
   text-decoration: underline;
   text-underline-position: from-font;
 }
+
+/* =========================================================================
+   Preferencias e idioma (nodes 37:4981 y 37:7002)
+   Los dos diálogos de los "Change" del pie. Misma tarjeta y mismo pie
+   de botones; cambia lo de en medio.
+   ========================================================================= */
+.prefs {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 28px 16px;
+  background: rgba(27, 31, 41, 0.55);
+  overflow-y: auto;
+}
+
+/* node 37:4988: la zona de cierre que cubre el resto de la pantalla */
+.prefs__scrim {
+  position: fixed;
+  inset: 0;
+  cursor: default;
+}
+
+.prefs__card {
+  position: relative;
+  width: 500px;
+  max-width: 100%;
+  padding: 12px;
+  background: #ffffff;
+  border: 1px solid rgba(27, 31, 41, 0.18);
+}
+
+.prefs__title {
+  padding: 52px 12px 12px;
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 32px;
+  color: var(--ink);
+  text-align: center;
+}
+
+.prefs__cols {
+  padding: 12px;
+  display: flex;
+  justify-content: center;
+  gap: 0;
+}
+
+.prefs__col {
+  padding: 0 15px;
+  border: 0;
+  margin: 0;
+}
+
+.prefs__col legend {
+  padding: 0;
+  font-family: var(--head);
+  font-weight: 500;
+  font-size: 20px;
+  line-height: 24px;
+  color: var(--ink);
+}
+
+.prefs__cols--one .prefs__col legend {
+  display: none;
+}
+
+.prefs__row {
+  min-height: 25.594px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 16px;
+  line-height: 25.6px;
+  letter-spacing: -0.3125px;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.prefs__col legend + .prefs__row {
+  margin-top: 8px;
+}
+
+.prefs__row + .prefs__row {
+  margin-top: 2px;
+}
+
+/* casilla del node 37:5001 y redondel del 37:7018 */
+.prefs__row input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 4.8px 0 0;
+  background: #ffffff;
+  border: 1px solid #a9b9c8;
+  border-radius: 4px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.prefs__row input[type='radio'] {
+  border-radius: 8px;
+}
+
+.prefs__row input:checked {
+  background: #2684ff;
+  border-color: #2684ff;
+}
+
+/* la marca va dibujada, para no depender de una imagen */
+.prefs__row input[type='checkbox']:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.4l2.6 2.6L12 5.4' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-size: 16px 16px;
+}
+
+.prefs__row input[type='radio']:checked {
+  background-image: radial-gradient(circle, #ffffff 0 2.6px, transparent 2.8px);
+}
+
+.prefs__row input:focus-visible {
+  outline: 2px solid var(--red);
+  outline-offset: 1px;
+}
+
+/* pie de botones: node 37:5051 */
+.prefs__foot {
+  min-height: 63.594px;
+  padding: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.prefs__close {
+  margin: 4px;
+  padding: 6px 12px;
+  font-family: var(--head);
+  font-size: 16px;
+  line-height: 25.6px;
+  color: var(--ink);
+}
+
+.prefs__close:hover {
+  text-decoration: underline;
+}
+
+.prefs__set {
+  margin: 4px;
+  width: 133.445px;
+  height: 39.594px;
+  background: var(--red);
+  font-family: var(--head);
+  font-size: 16px;
+  line-height: 25.6px;
+  color: #f7f9fb;
+}
+
+.prefs__set:hover {
+  background: var(--red-bright);
+}
+
+@media (max-width: 520px) {
+  .prefs__cols {
+    flex-direction: column;
+    gap: 16px;
+  }
+}

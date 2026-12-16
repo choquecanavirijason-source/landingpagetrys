@@ -1309,12 +1309,16 @@ function Footer({
   go,
   gender,
   onChangeGender,
+  language,
+  onChangeLanguage,
   onCity,
   compact = false,
 }: {
   go: (path: string) => void
   gender: string
   onChangeGender: () => void
+  language: string
+  onChangeLanguage: () => void
   onCity: (city: string) => void
   compact?: boolean
 }) {
@@ -1363,8 +1367,8 @@ function Footer({
                 </button>
               </p>
               <p className="footer__pref">
-                <strong>Language</strong>: English (International)
-                <button type="button" className="footer__change" onClick={onChangeGender}>
+                <strong>Language</strong>: {language}
+                <button type="button" className="footer__change" onClick={onChangeLanguage}>
                   <img src={icons.pencil} width={11.086} height={11.086} alt="" />
                   Change
                 </button>
@@ -2502,6 +2506,129 @@ function ArticlePage({ article, go, onNotice }: { article: Article; go: (path: s
 /* ------------------------------------------------------------------ */
 /* Página en construcción (node 35:3028)                                */
 /* ------------------------------------------------------------------ */
+/* Preferencias e idioma (nodes 37:4981 y 37:7002)                      */
+/* ------------------------------------------------------------------ */
+/* Los dos "Change" del pie. Comparten tarjeta, pie y botones; cambia
+   lo de en medio: casillas en uno, opciones excluyentes en el otro. */
+const iAmOptions = ['Male', 'Female', 'Non-binary', 'A couple', 'Rather not say']
+const languageOptions = ['English (International)', 'English (US)']
+
+function DialogShell({
+  title,
+  onClose,
+  onSubmit,
+  children,
+}: {
+  title: string
+  onClose: () => void
+  onSubmit: () => void
+  children: ReactNode
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  return (
+    <div className="prefs" role="dialog" aria-modal="true" aria-label={title}>
+      {/* el node 37:4988 es una zona de cierre que cubre la cabecera */}
+      <button type="button" className="prefs__scrim" aria-label="Close" onClick={onClose} />
+      <div className="prefs__card">
+        <h2 className="prefs__title">{title}</h2>
+        <form
+          className="prefs__form"
+          onSubmit={event => {
+            event.preventDefault()
+            onSubmit()
+          }}
+        >
+          {children}
+          <div className="prefs__foot">
+            <button type="button" className="prefs__close" onClick={onClose}>
+              Close
+            </button>
+            <button type="submit" className="prefs__set">
+              Set Preferences
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function PreferencesDialog({
+  lookingFor,
+  onClose,
+  onSave,
+}: {
+  lookingFor: string[]
+  onClose: () => void
+  onSave: (next: string[]) => void
+}) {
+  const [iAm, setIAm] = useState<string[]>([])
+  const [want, setWant] = useState<string[]>(lookingFor.length > 0 ? lookingFor : ['Female'])
+
+  const alternar = (lista: string[], set: (v: string[]) => void, valor: string) =>
+    set(lista.includes(valor) ? lista.filter(x => x !== valor) : [...lista, valor])
+
+  return (
+    <DialogShell title="Select Preferences" onClose={onClose} onSubmit={() => onSave(want)}>
+      <div className="prefs__cols">
+        <fieldset className="prefs__col">
+          <legend>I am</legend>
+          {iAmOptions.map(o => (
+            <label className="prefs__row" key={o}>
+              <input type="checkbox" checked={iAm.includes(o)} onChange={() => alternar(iAm, setIAm, o)} />
+              <span>{o}</span>
+            </label>
+          ))}
+        </fieldset>
+        <fieldset className="prefs__col">
+          <legend>Looking for</legend>
+          {genderOptions.map(o => (
+            <label className="prefs__row" key={o}>
+              <input type="checkbox" checked={want.includes(o)} onChange={() => alternar(want, setWant, o)} />
+              <span>{o}</span>
+            </label>
+          ))}
+        </fieldset>
+      </div>
+    </DialogShell>
+  )
+}
+
+function LanguageDialog({
+  language,
+  onClose,
+  onSave,
+}: {
+  language: string
+  onClose: () => void
+  onSave: (next: string) => void
+}) {
+  const [pick, setPick] = useState(language)
+  return (
+    <DialogShell title="Change Language" onClose={onClose} onSubmit={() => onSave(pick)}>
+      <div className="prefs__cols prefs__cols--one">
+        <fieldset className="prefs__col">
+          <legend className="sr-only">Language</legend>
+          {languageOptions.map(o => (
+            <label className="prefs__row" key={o}>
+              <input type="radio" name="tryst-lang" checked={pick === o} onChange={() => setPick(o)} />
+              <span>{o}</span>
+            </label>
+          ))}
+        </fieldset>
+      </div>
+    </DialogShell>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /* El propio sitio devuelve este error de WordPress en las secciones
    que aún no existen, y así está capturado en el Figma. */
 function CriticalErrorPage() {
@@ -2993,6 +3120,11 @@ export default function App() {
     go(slug ? `/search/${slug}` : '/search')
   }
 
+  /* los dos "Change" del pie abren su propio diálogo (nodes 37:4981 y
+     37:7002); el de la portada de edad sigue llevando a la búsqueda */
+  const [dialog, setDialog] = useState<'none' | 'prefs' | 'lang'>('none')
+  const [language, setLanguage] = useState('English (International)')
+
   const changeGender = () => {
     setAgeState('agreed')
     sessionStorage.setItem('tryst-age-ok', 'yes')
@@ -3147,7 +3279,9 @@ export default function App() {
         <Footer
           go={go}
           gender={filters.gender}
-          onChangeGender={changeGender}
+          onChangeGender={() => setDialog('prefs')}
+          language={language}
+          onChangeLanguage={() => setDialog('lang')}
           onCity={city => {
             /* hay dos estados: el del formulario y el que de verdad
                filtra. Hay que poner los dos, o la ciudad se escribe
@@ -3171,6 +3305,34 @@ export default function App() {
           }}
           onDecline={() => setAgeState('declined')}
           onChangeGender={changeGender}
+        />
+      )}
+
+      {dialog === 'prefs' && (
+        <PreferencesDialog
+          lookingFor={filters.genders}
+          onClose={() => setDialog('none')}
+          onSave={next => {
+            /* "Looking for" manda sobre lo que el pie anuncia y sobre
+               lo que filtra la búsqueda */
+            const siguiente = { ...filters, genders: next, gender: next[0] ?? 'Female', genderPicked: true }
+            setFilters(siguiente)
+            setAppliedFilters(siguiente)
+            setPage(1)
+            setDialog('none')
+          }}
+        />
+      )}
+
+      {dialog === 'lang' && (
+        <LanguageDialog
+          language={language}
+          onClose={() => setDialog('none')}
+          onSave={next => {
+            setLanguage(next)
+            setDialog('none')
+            setNotice('Demostración: solo hay textos en inglés.')
+          }}
         />
       )}
 
