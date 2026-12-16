@@ -37,6 +37,7 @@ import {
   genderOptions,
   interviews,
   photoFor,
+  hasProfilesIn,
   localPhotoFor,
   profiles,
   sortOptions,
@@ -3063,11 +3064,20 @@ function DocPage({
             )
             if (onPlace && !noSonSitios.has(block.t)) {
               const destino = block.t === 'View all' ? regionDe[i] : block.t
+              /* un sitio sin nadie se queda en texto: antes de enlazarlo
+                 y dejar al cliente en una pantalla vacía, mejor así */
+              if (hasProfilesIn(destino)) {
+                return (
+                  <p key={i}>
+                    <button type="button" className="docpage__place" onClick={() => onPlace(destino)}>
+                      {block.t}
+                    </button>
+                  </p>
+                )
+              }
               return (
-                <p key={i}>
-                  <button type="button" className="docpage__place" onClick={() => onPlace(destino)}>
-                    {block.t}
-                  </button>
+                <p className="docpage__place--empty" key={i}>
+                  {block.t}
                 </p>
               )
             }

@@ -260,3 +260,19 @@ export const footerCities = [
   'Canberra escorts', 'Gold Coast escorts', 'Adelaide escorts', 'Newcastle escorts',
   'Sunshine Coast escorts', 'Byron Bay escorts', 'Hobart escorts',
 ]
+
+/* Sitios de "Tryst around the world" que tienen a alguien. La página
+   lista muchos más de los que hay en los datos: dos de cada tres darían
+   una búsqueda vacía, así que los que no tienen a nadie se dejan sin
+   enlazar en vez de llevar a una pantalla en blanco. */
+const ciudadesConPerfiles = new Set(
+  profiles.map(p => (p.city || '').toLowerCase()),
+)
+
+export function hasProfilesIn(place: string): boolean {
+  const needle = place.toLowerCase()
+  for (const city of ciudadesConPerfiles) {
+    if (city.includes(needle)) return true
+  }
+  return false
+}

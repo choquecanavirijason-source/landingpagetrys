@@ -6008,3 +6008,8 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 .docpage__body h3 .docpage__place {
   font: inherit;
 }
+
+/* Sitio sin perfiles: se lista, pero no se puede pulsar */
+.docpage__place--empty {
+  color: var(--muted);
+}
