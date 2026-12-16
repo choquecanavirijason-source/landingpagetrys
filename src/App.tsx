@@ -2051,58 +2051,67 @@ function ProfilePage({
 
       </div>
 
-      {/* Similar profiles */}
-      <div className="profile__section-header">
-        <div className="profile__section-header-inner">
-          <h2>Similar profiles</h2>
-        </div>
-      </div>
-      <div className="profile__dark-band">
-        <div className="profile__dark-band-inner">
-          <div className="profile__grid">
-            {allProfiles
-              .filter(p => p.id !== profile.id && p.category === profile.category)
-              .slice(0, 12)
-              .map(p => (
-                <Card
-                  key={p.id}
-                  profile={p}
-                  saved={savedIds.includes(p.id)}
-                  onToggleSave={() => onToggleSaveId(p.id)}
-                  onOpen={() => onOpenProfile(p.id)}
-                />
-              ))}
-          </div>
-          <div className="profile__grid-action">
-            <button type="button" className="btn-red" onClick={() => onNotice('Demo: View more similar profiles')}>View more similar profiles</button>
-          </div>
-        </div>
-      </div>
+      {/* Similar profiles: same category, preferring the same city */}
+      {(() => {
+        const sameCategory = allProfiles.filter(p => p.id !== profile.id && p.category === profile.category)
+        const sameCity = sameCategory.filter(p => p.city === profile.city)
+        const similar = [...sameCity, ...sameCategory.filter(p => p.city !== profile.city)].slice(0, 12)
+        const similarIds = new Set(similar.map(p => p.id))
+        // Deterministic "random" sample for Recommended: skip the similar ones,
+        // start from an offset derived from profile.id so each profile gets a
+        // different window.
+        const pool = allProfiles.filter(p => p.id !== profile.id && !similarIds.has(p.id))
+        const offset = (profile.id * 37) % Math.max(1, pool.length - 12)
+        const recommended = pool.slice(offset, offset + 12)
+        return (
+          <>
+            <div className="profile__section-header">
+              <div className="profile__section-header-inner">
+                <h2>Similar profiles</h2>
+              </div>
+            </div>
+            <div className="profile__dark-band">
+              <div className="profile__dark-band-inner">
+                <div className="profile__grid">
+                  {similar.map(p => (
+                    <Card
+                      key={p.id}
+                      profile={p}
+                      saved={savedIds.includes(p.id)}
+                      onToggleSave={() => onToggleSaveId(p.id)}
+                      onOpen={() => onOpenProfile(p.id)}
+                    />
+                  ))}
+                </div>
+                <div className="profile__grid-action">
+                  <button type="button" className="btn-red" onClick={() => onNotice('Demo: View more similar profiles')}>View more similar profiles</button>
+                </div>
+              </div>
+            </div>
 
-      {/* Recommended for you */}
-      <div className="profile__section-header">
-        <div className="profile__section-header-inner">
-          <h2>Recommended for you</h2>
-        </div>
-      </div>
-      <div className="profile__dark-band">
-        <div className="profile__dark-band-inner">
-          <div className="profile__grid">
-            {allProfiles
-              .filter(p => p.id !== profile.id)
-              .slice(0, 12)
-              .map(p => (
-                <Card
-                  key={p.id}
-                  profile={p}
-                  saved={savedIds.includes(p.id)}
-                  onToggleSave={() => onToggleSaveId(p.id)}
-                  onOpen={() => onOpenProfile(p.id)}
-                />
-              ))}
-          </div>
-        </div>
-      </div>
+            <div className="profile__section-header">
+              <div className="profile__section-header-inner">
+                <h2>Recommended for you</h2>
+              </div>
+            </div>
+            <div className="profile__dark-band">
+              <div className="profile__dark-band-inner">
+                <div className="profile__grid">
+                  {recommended.map(p => (
+                    <Card
+                      key={p.id}
+                      profile={p}
+                      saved={savedIds.includes(p.id)}
+                      onToggleSave={() => onToggleSaveId(p.id)}
+                      onOpen={() => onOpenProfile(p.id)}
+                    />
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )
+      })()}
 
       {/* What people say about Tryst */}
       <div className="profile__testimonial">
