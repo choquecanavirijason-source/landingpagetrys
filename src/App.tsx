@@ -1312,7 +1312,6 @@ function Footer({
   onChangeGender,
   language,
   onChangeLanguage,
-  onCity,
   compact = false,
 }: {
   go: (path: string) => void
@@ -1320,7 +1319,6 @@ function Footer({
   onChangeGender: () => void
   language: string
   onChangeLanguage: () => void
-  onCity: (city: string) => void
   compact?: boolean
 }) {
   const linkTarget: Record<string, string> = {
@@ -1404,32 +1402,18 @@ function Footer({
 
         {!compact && (
         <div className="footer__cities">
-          {footerCities.map(city => {
-            /* "Melbourne escorts" -> busca en Melbourne. Antes los once
-               llevaban al mismo listado sin filtrar; y una ciudad sin
-               nadie se queda en texto, para no dejar al cliente delante
-               de una búsqueda vacía. */
-            const place = city.replace(/ escorts$/i, '')
-            if (!hasProfilesIn(place)) {
-              return (
-                <span className="footer__city--empty" key={city}>
-                  {city}
-                </span>
-              )
-            }
-            return (
-              <a
-                key={city}
-                href="/search"
-                onClick={event => {
-                  event.preventDefault()
-                  onCity(place)
-                }}
-              >
-                {city}
-              </a>
-            )
-          })}
+          {footerCities.map(city => (
+            <a
+              key={city}
+              href="/search"
+              onClick={event => {
+                event.preventDefault()
+                go('/search')
+              }}
+            >
+              {city}
+            </a>
+          ))}
         </div>
         )}
 
@@ -3380,16 +3364,6 @@ export default function App() {
           onChangeGender={() => setDialog('prefs')}
           language={language}
           onChangeLanguage={() => setDialog('lang')}
-          onCity={city => {
-            /* hay dos estados: el del formulario y el que de verdad
-               filtra. Hay que poner los dos, o la ciudad se escribe
-               en la caja pero los resultados salen sin filtrar. */
-            const next = { ...emptyFilters, city }
-            setFilters(next)
-            setAppliedFilters(next)
-            setPage(1)
-            go('/search')
-          }}
         />
       )}
 

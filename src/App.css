@@ -6013,8 +6013,3 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 .docpage__place--empty {
   color: var(--muted);
 }
-
-/* Ciudad del pie sin perfiles: se lista, pero no se puede pulsar */
-.footer__city--empty {
-  color: var(--muted);
-}
