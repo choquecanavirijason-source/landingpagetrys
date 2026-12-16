@@ -378,12 +378,9 @@ export const docPages: Record<string, DocPageData> = {
     title: "Escort Terms",
     node: "1:58045",
     blocks: [
-      { k: 'p', t: "Articles" },
-      { k: 'p', t: "Interviews" },
-      { k: 'p', t: "Allyship resources" },
-      { k: 'p', t: "Client resources" },
-      { k: 'p', t: "About Us" },
-      { k: 'p', t: "Write for us" },
+      /* aquí venían seis entradas del menú del blog, coladas al extraer
+         la página: Articles, Interviews, Allyship resources, Client
+         resources, About Us y Write for us. No son cuerpo del texto. */
       { k: 'p', t: "27.Mar.2020 . 7 min read" },
       { k: 'h3', t: "Why is it important to use the right terminology?" },
       { k: 'h3', t: "Queer terms" },
