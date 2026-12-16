@@ -17,6 +17,8 @@ import {
 } from './pages'
 import type { BlogCard, DocBlock } from './pages'
 import { fullProfileById } from './profiles-full'
+import { articleBySlug, articleImage } from './articles'
+import type { Article, ArticleBlock } from './articles'
 import {
   availabilityOptions,
   categories,
@@ -56,17 +58,21 @@ type Route = {
   page:
     | 'home' | 'search' | 'profile'
     | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings'
-    | 'doc' | 'support' | 'support-centre'
+    | 'doc' | 'support' | 'support-centre' | 'article' | 'wp-error'
     | 'login' | 'signup' | 'password' | 'confirmation' | 'status'
   profileId?: number
   category?: string
   docSlug?: string
+  articleSlug?: string
 }
 
 function routeFromPath(path: string): Route {
   const profileMatch = path.match(/^\/profile\/(\d+)/)
   if (profileMatch) return { page: 'profile', profileId: Number(profileMatch[1]) }
   if (path.startsWith('/blog/client-resources')) return { page: 'client-guide' }
+  const artMatch = path.match(/^\/blog\/([a-z0-9-]+)/)
+  if (artMatch && articleBySlug[artMatch[1]]) return { page: 'article', articleSlug: artMatch[1] }
+  if (path.startsWith('/acceptance-matters')) return { page: 'wp-error' }
   if (path.startsWith('/blog')) return { page: 'blog' }
   if (path.startsWith('/sex-work-faq')) return { page: 'sex-work-faq' }
   if (path.startsWith('/about/beginnings')) return { page: 'beginnings' }
@@ -1334,9 +1340,9 @@ function Footer({
     'Tryst Status': '/p/tryst-status',
     'Help / Support': '/support',
     /* sin pantalla propia en el Figma: van a la más cercana que sí existe */
-    'Backpage Alternatives': '/search',
-    Resources: '/sex-work-faq',
-    '#AcceptanceMatters': '/blog',
+    'Backpage Alternatives': '/blog/backpage-alternatives',
+    Resources: '/blog/sex-work-resources',
+    '#AcceptanceMatters': '/acceptance-matters',
   }
 
   return (
@@ -1829,12 +1835,16 @@ function BlogShell({
   intro,
   posts,
   onNotice,
+  children,
 }: {
   active: string
   go: (path: string) => void
   intro?: { title: string; body: string }
   posts: BlogCard[]
   onNotice: (m: string) => void
+  /* cuando se pasa, sustituye a la rejilla de fichas: lo usan los
+     artículos largos, que comparten cabecera y pie con el blog */
+  children?: ReactNode
 }) {
   const open = (title: string) => () => onNotice(`Demo: "${title}" would open the full article.`)
   return (
@@ -1879,6 +1889,8 @@ function BlogShell({
           </div>
         )}
 
+        {children}
+        {!children && (
         <div className="blog__grid">
           {posts.map(post => (
             <article className={`bpost${post.wide ? ' bpost--wide' : ''}`} key={post.title}>
@@ -1897,12 +1909,15 @@ function BlogShell({
             </article>
           ))}
         </div>
+        )}
 
+        {!children && (
         <div className="blog__more">
           <button type="button" onClick={() => onNotice('Demo: the archive only contains the first page of articles.')}>
             More Posts
           </button>
         </div>
+        )}
       </main>
 
       <footer className="blog__foot">
@@ -2414,6 +2429,88 @@ function SupportCentrePage({ go, onNotice }: { go: (path: string) => void; onNot
           <span className="kb__lang">English (United Kingdom)</span>
         </div>
       </footer>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Artículos largos del blog (nodes 35:2 y 35:790)                      */
+/* ------------------------------------------------------------------ */
+/* El Figma marca trozos subrayados dentro del texto pero no trae su
+   destino, así que se pintan subrayados y no navegan, igual que el
+   resto de referencias externas del sitio. */
+function articleParts(b: Extract<ArticleBlock, { k: 'h2' | 'h3' | 'p' | 'li' }>) {
+  return b.parts.map((p, i) =>
+    p.link ? (
+      <span className="art__link" key={i}>
+        {p.t}
+      </span>
+    ) : (
+      <span key={i}>{p.t}</span>
+    ),
+  )
+}
+
+function ArticlePage({ article, go, onNotice }: { article: Article; go: (path: string) => void; onNotice: (m: string) => void }) {
+  const cuerpo: ArticleBlock[] = article.blocks
+  const portada = articleImage(`hero-${article.slug.split('-')[0]}.png`)
+  const salida: ReactNode[] = []
+  let lista: ReactNode[] = []
+
+  const cerrarLista = (clave: string) => {
+    if (lista.length === 0) return
+    salida.push(
+      <ul className="art__list" key={`ul-${clave}`}>
+        {lista}
+      </ul>,
+    )
+    lista = []
+  }
+
+  cuerpo.forEach((b, i) => {
+    if (b.k === 'li') {
+      lista.push(<li key={i}>{articleParts(b)}</li>)
+      return
+    }
+    cerrarLista(String(i))
+    if (b.k === 'hr') salida.push(<hr className="art__rule" key={i} />)
+    else if (b.k === 'img') {
+      const src = articleImage(b.src)
+      if (src) salida.push(<img className="art__img" src={src} alt="" loading="lazy" key={i} />)
+    } else if (b.k === 'h2') salida.push(<h2 key={i}>{articleParts(b)}</h2>)
+    else if (b.k === 'h3') salida.push(<h3 key={i}>{articleParts(b)}</h3>)
+    else salida.push(<p key={i}>{articleParts(b)}</p>)
+  })
+  cerrarLista('fin')
+
+  return (
+    <BlogShell active="articles" go={go} posts={[]} onNotice={onNotice}>
+      {/* cabecera del artículo: node 35:64 */}
+      <div className="art__hero">
+        <div className="art__hero-media">
+          {portada ? <img src={portada} alt="" /> : null}
+        </div>
+        <div className="art__hero-title">
+          <h1>{article.title}</h1>
+        </div>
+      </div>
+      <article className="art">{salida}</article>
+    </BlogShell>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Página en construcción (node 35:3028)                                */
+/* ------------------------------------------------------------------ */
+/* El propio sitio devuelve este error de WordPress en las secciones
+   que aún no existen, y así está capturado en el Figma. */
+function CriticalErrorPage() {
+  return (
+    <div className="wperr">
+      <div className="wperr__card">
+        <p>There has been a critical error on this website.</p>
+        <p className="wperr__link">Learn more about troubleshooting WordPress.</p>
+      </div>
     </div>
   )
 }
@@ -3016,6 +3113,11 @@ export default function App() {
     main = <SexWorkFaqPage go={go} onNotice={setNotice} />
   } else if (route.page === 'beginnings') {
     main = <BeginningsPage />
+  } else if (route.page === 'article') {
+    const art = route.articleSlug ? articleBySlug[route.articleSlug] : undefined
+    if (art) main = <ArticlePage article={art} go={go} onNotice={setNotice} />
+  } else if (route.page === 'wp-error') {
+    main = <CriticalErrorPage />
   } else if (route.page === 'support-centre') {
     main = <SupportCentrePage go={go} onNotice={setNotice} />
   } else if (route.page === 'status') {
@@ -3037,11 +3139,11 @@ export default function App() {
 
   return (
     <div className="site">
-      {!['blog', 'client-guide', 'status', 'support-centre'].includes(route.page) && (
+      {!['blog', 'client-guide', 'article', 'status', 'support-centre', 'wp-error'].includes(route.page) && (
         <Header go={go} />
       )}
-      <main className={['blog', 'client-guide', 'status', 'support-centre'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
-      {!['blog', 'client-guide', 'status', 'support-centre'].includes(route.page) && (
+      <main className={['blog', 'client-guide', 'article', 'status', 'support-centre', 'wp-error'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
+      {!['blog', 'client-guide', 'article', 'status', 'support-centre', 'wp-error'].includes(route.page) && (
         <Footer
           go={go}
           gender={filters.gender}
