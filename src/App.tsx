@@ -1404,20 +1404,32 @@ function Footer({
 
         {!compact && (
         <div className="footer__cities">
-          {footerCities.map(city => (
-            <a
-              key={city}
-              href="/search"
-              onClick={event => {
-                event.preventDefault()
-                /* "Melbourne escorts" -> busca en Melbourne. Antes los once
-                   enlaces llevaban al mismo listado sin filtrar. */
-                onCity(city.replace(/ escorts$/i, ''))
-              }}
-            >
-              {city}
-            </a>
-          ))}
+          {footerCities.map(city => {
+            /* "Melbourne escorts" -> busca en Melbourne. Antes los once
+               llevaban al mismo listado sin filtrar; y una ciudad sin
+               nadie se queda en texto, para no dejar al cliente delante
+               de una búsqueda vacía. */
+            const place = city.replace(/ escorts$/i, '')
+            if (!hasProfilesIn(place)) {
+              return (
+                <span className="footer__city--empty" key={city}>
+                  {city}
+                </span>
+              )
+            }
+            return (
+              <a
+                key={city}
+                href="/search"
+                onClick={event => {
+                  event.preventDefault()
+                  onCity(place)
+                }}
+              >
+                {city}
+              </a>
+            )
+          })}
         </div>
         )}
 
