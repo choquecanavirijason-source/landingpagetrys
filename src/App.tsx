@@ -53,7 +53,7 @@ const SHOW_PLACEHOLDER_LOGOS = false
 type Route = {
   page:
     | 'home' | 'search' | 'profile'
-    | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings' | 'locations'
+    | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings' | 'locations' | 'memberships'
   profileId?: number
   profileHref?: string
   category?: string
@@ -74,6 +74,7 @@ function routeFromPath(path: string): Route {
   if (pathname.startsWith('/sex-work-faq')) return { page: 'sex-work-faq' }
   if (pathname.startsWith('/about/beginnings')) return { page: 'beginnings' }
   if (pathname.startsWith('/locations')) return { page: 'locations' }
+  if (pathname.startsWith('/memberships')) return { page: 'memberships' }
   const searchMatch = pathname.match(/^\/search\/([a-z0-9-]+)/)
   if (searchMatch) return { page: 'search', category: searchMatch[1], pageNumber }
   if (pathname.startsWith('/search')) return { page: 'search', pageNumber }
@@ -647,11 +648,13 @@ function Card({
   saved,
   onToggleSave,
   onOpen,
+  onHide,
 }: {
   profile: Profile
   saved: boolean
   onToggleSave: () => void
   onOpen: () => void
+  onHide?: (id: number) => void
 }) {
   return (
     <article className="card">
@@ -668,7 +671,13 @@ function Card({
           src={photoFor(profile)}
           alt={`Photo of ${profile.name}`}
           loading="lazy"
-          onError={event => { (event.currentTarget as HTMLImageElement).style.display = 'none' }}
+          onError={event => {
+            onHide?.(profile.id)
+            const img = event.currentTarget as HTMLImageElement
+            const cell = (img.closest('.pgrid__cell, .profile__grid-item, .stories__cell') as HTMLElement | null)
+              ?? img.closest('.card') as HTMLElement | null
+            if (cell) cell.style.display = 'none'
+          }}
         />
       </a>
 
@@ -803,11 +812,13 @@ function ResultCard({
   saved,
   onToggleSave,
   onOpen,
+  onHide,
 }: {
   profile: Profile
   saved: boolean
   onToggleSave: () => void
   onOpen: () => void
+  onHide?: (id: number) => void
 }) {
   return (
     <article className="rcard">
@@ -824,7 +835,13 @@ function ResultCard({
             src={photoFor(profile)}
             alt={`Photo of ${profile.name}`}
             loading="lazy"
-            onError={event => { (event.currentTarget as HTMLImageElement).style.display = 'none' }}
+            onError={event => {
+              onHide?.(profile.id)
+              const img = event.currentTarget as HTMLImageElement
+              const cell = (img.closest('.rgrid__cell') as HTMLElement | null)
+                ?? img.closest('.rcard') as HTMLElement | null
+              if (cell) cell.style.display = 'none'
+            }}
           />
         </a>
         <button
@@ -964,6 +981,7 @@ function ResultsPage({
   onPage,
   onReset,
   onPick,
+  onHide,
 }: {
   title: string
   isCategoryView?: boolean
@@ -980,6 +998,7 @@ function ResultsPage({
   onPage: (page: number) => void
   onReset: () => void
   onPick: (tag: string) => void
+  onHide?: (id: number) => void
 }) {
   return (
     <>
@@ -1042,6 +1061,7 @@ function ResultsPage({
                       saved={saved.includes(profile.id)}
                       onToggleSave={() => onToggleSave(profile.id)}
                       onOpen={() => onOpen(profile.id)}
+                      onHide={onHide}
                     />
                   </div>
                 ))}
@@ -2409,6 +2429,199 @@ function LocationsPage({ go }: { go: (path: string) => void }) {
   )
 }
 
+type MembershipTier = {
+  name: string
+  priceEur: number
+  priority: string
+  homeBases: number
+  photos: number
+  tours: number
+  trial?: boolean
+  photoAnalytics: boolean
+}
+
+const MEMBERSHIP_TIERS: MembershipTier[] = [
+  { name: 'Basic', priceEur: 35, priority: 'Normal', homeBases: 1, photos: 16, tours: 1, photoAnalytics: false },
+  { name: 'Standard', priceEur: 75, priority: 'Boosted', homeBases: 1, photos: 24, tours: 5, trial: true, photoAnalytics: true },
+  { name: 'Premium', priceEur: 100, priority: 'Premium', homeBases: 1, photos: 32, tours: 10, photoAnalytics: true },
+  { name: 'Premium+', priceEur: 150, priority: 'Premium+', homeBases: 3, photos: 40, tours: 10, photoAnalytics: true },
+]
+
+const CURRENCY_RATES: Record<string, { label: string; rate: number }> = {
+  USD: { label: 'USD$', rate: 1.082 },
+  CAD: { label: 'CAD$', rate: 1.559 },
+  AUD: { label: 'AUD$', rate: 1.668 },
+}
+
+function MembershipsPage() {
+  const [currency, setCurrency] = useState<keyof typeof CURRENCY_RATES>('USD')
+  const convert = (eur: number) => {
+    const { label, rate } = CURRENCY_RATES[currency]
+    const amount = (eur * rate).toFixed(2)
+    const perDay = ((eur * rate) / 30).toFixed(2)
+    return `~${label}${amount} (~$${perDay}/day)*`
+  }
+  // Font Awesome inline icons used by tryst.link's memberships page
+  const Ico = ({ vb, d, color = 'var(--bs-gray-700)' }: { vb: string; d: string; color?: string }) => (
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox={vb} fill="currentColor" aria-hidden="true" style={{ color, verticalAlign: '-0.125em', marginRight: '.4rem', height: '0.9em', width: 'auto' }}>
+      <path d={d} />
+    </svg>
+  )
+  const ICON = {
+    check: { vb: '0 0 448 512', d: 'M438.6 105.4c12.5 12.5 12.5 32.8 0 45.3l-256 256c-12.5 12.5-32.8 12.5-45.3 0l-128-128c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0L160 338.7 393.4 105.4c12.5-12.5 32.8-12.5 45.3 0z' },
+    cross: { vb: '0 0 384 512', d: 'M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z' },
+    search: { vb: '0 0 512 512', d: 'M416 208c0 45.9-14.9 88.3-40 122.7L502.6 457.4c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L330.7 376c-34.4 25.2-76.8 40-122.7 40C93.1 416 0 322.9 0 208S93.1 0 208 0S416 93.1 416 208zM208 352a144 144 0 1 0 0-288 144 144 0 1 0 0 288z' },
+    home: { vb: '0 0 576 512', d: 'M575.8 255.5c0 18-15 32.1-32 32.1l-32 0 .7 160.2c0 2.7-.2 5.4-.5 8.1l0 16.2c0 22.1-17.9 40-40 40l-16 0c-1.1 0-2.2 0-3.3-.1c-1.4 .1-2.8 .1-4.2 .1L416 512l-24 0c-22.1 0-40-17.9-40-40l0-24 0-64c0-17.7-14.3-32-32-32l-64 0c-17.7 0-32 14.3-32 32l0 64 0 24c0 22.1-17.9 40-40 40l-24 0-31.9 0c-1.5 0-3-.1-4.5-.2c-1.2 .1-2.4 .2-3.6 .2l-16 0c-22.1 0-40-17.9-40-40l0-112c0-.9 0-1.9 .1-2.8l0-69.7-32 0c-18 0-32-14-32-32.1c0-9 3-17 10-24L266.4 8c7-7 15-8 22-8s15 2 21 7L564.8 231.5c8 7 12 15 11 24z' },
+    photo: { vb: '0 0 576 512', d: 'M160 32c-35.3 0-64 28.7-64 64l0 224c0 35.3 28.7 64 64 64l352 0c35.3 0 64-28.7 64-64l0-224c0-35.3-28.7-64-64-64L160 32zM396 138.7l96 144c4.9 7.4 5.4 16.8 1.2 24.6S480.9 320 472 320l-144 0-48 0-80 0c-9.2 0-17.6-5.3-21.6-13.6s-2.9-18.2 2.9-25.4l64-80c4.6-5.7 11.4-9 18.7-9s14.2 3.3 18.7 9l17.3 21.6 56-84C360.5 132 368 128 376 128s15.5 4 20 10.7zM192 128a32 32 0 1 1 64 0 32 32 0 1 1 -64 0zM48 120c0-13.3-10.7-24-24-24S0 106.7 0 120L0 344c0 75.1 60.9 136 136 136l320 0c13.3 0 24-10.7 24-24s-10.7-24-24-24l-320 0c-48.6 0-88-39.4-88-88l0-224z' },
+    tour: { vb: '0 0 576 512', d: 'M482.3 192c34.2 0 93.7 29 93.7 64c0 36-59.5 64-93.7 64l-116.6 0L265.2 495.9c-5.7 10-16.3 16.1-27.8 16.1l-56.2 0c-10.6 0-18.3-10.2-15.4-20.4l49-171.6L112 320 68.8 377.6c-3 4-7.8 6.4-12.8 6.4l-42 0c-7.8 0-14-6.3-14-14c0-1.3 .2-2.6 .5-3.9L32 256 .5 145.9c-.4-1.3-.5-2.6-.5-3.9c0-7.8 6.3-14 14-14l42 0c5 0 9.8 2.4 12.8 6.4L112 192l102.9 0-49-171.6C162.9 10.2 170.6 0 181.2 0l56.2 0c11.5 0 22.1 6.2 27.8 16.1L365.7 192l116.6 0z' },
+    chat: { vb: '0 0 640 512', d: 'M208 352c114.9 0 208-78.8 208-176S322.9 0 208 0S0 78.8 0 176c0 38.6 14.7 74.3 39.6 103.4c-3.5 9.4-8.7 17.7-14.2 24.7c-4.8 6.2-9.7 11-13.3 14.3c-1.8 1.6-3.3 2.9-4.3 3.7c-.5 .4-.9 .7-1.1 .8l-.2 .2C1 327.2-1.4 334.4 .8 340.9S9.1 352 16 352c21.8 0 43.8-5.6 62.1-12.5c9.2-3.5 17.8-7.4 25.2-11.4C134.1 343.3 169.8 352 208 352zM448 176c0 112.3-99.1 196.9-216.5 207C255.8 457.4 336.4 512 432 512c38.2 0 73.9-8.7 104.7-23.9c7.5 4 16 7.9 25.2 11.4c18.3 6.9 40.3 12.5 62.1 12.5c6.9 0 13.1-4.5 15.2-11.1c2.1-6.6-.2-13.8-5.8-17.9l-.2-.2c-.2-.2-.6-.4-1.1-.8c-1-.8-2.5-2-4.3-3.7c-3.6-3.3-8.5-8.1-13.3-14.3c-5.5-7-10.7-15.4-14.2-24.7c24.9-29 39.6-64.7 39.6-103.4c0-92.8-84.9-168.9-192.6-175.5c.4 5.1 .6 10.3 .6 15.5z' },
+    help: { vb: '0 0 512 512', d: 'M256 512A256 256 0 1 0 256 0a256 256 0 1 0 0 512zM169.8 165.3c7.9-22.3 29.1-37.3 52.8-37.3l58.3 0c34.9 0 63.1 28.3 63.1 63.1c0 22.6-12.1 43.5-31.7 54.8L280 264.4c-.2 13-10.9 23.6-24 23.6c-13.3 0-24-10.7-24-24l0-13.5c0-8.6 4.6-16.5 12.1-20.8l44.3-25.4c4.7-2.7 7.6-7.7 7.6-13.1c0-8.4-6.8-15.1-15.1-15.1l-58.3 0c-3.4 0-6.4 2.1-7.5 5.3l-.4 1.2c-4.4 12.5-18.2 19-30.6 14.6s-19-18.2-14.6-30.6l.4-1.2zM224 352a32 32 0 1 1 64 0 32 32 0 1 1 -64 0z' },
+    edit: { vb: '0 0 576 512', d: 'M64 0C28.7 0 0 28.7 0 64L0 448c0 35.3 28.7 64 64 64l256 0c35.3 0 64-28.7 64-64l0-19.3c-2.7 1.1-5.4 2-8.2 2.7l-60.1 15c-3 .7-6 1.2-9 1.4c-.9 .1-1.8 .2-2.7 .2l-64 0c-6.1 0-11.6-3.4-14.3-8.8l-8.8-17.7c-1.7-3.4-5.1-5.5-8.8-5.5s-7.2 2.1-8.8 5.5l-8.8 17.7c-2.9 5.9-9.2 9.4-15.7 8.8s-12.1-5.1-13.9-11.3L144 381l-9.8 32.8c-6.1 20.3-24.8 34.2-46 34.2L80 448c-8.8 0-16-7.2-16-16s7.2-16 16-16l8.2 0c7.1 0 13.3-4.6 15.3-11.4l14.9-49.5c3.4-11.3 13.8-19.1 25.6-19.1s22.2 7.8 25.6 19.1l11.6 38.6c7.4-6.2 16.8-9.7 26.8-9.7c15.9 0 30.4 9 37.5 23.2l4.4 8.8 8.9 0c-3.1-8.8-3.7-18.4-1.4-27.8l15-60.1c2.8-11.3 8.6-21.5 16.8-29.7L384 203.6l0-43.6-128 0c-17.7 0-32-14.3-32-32L224 0 64 0zM256 0l0 128 128 0L256 0zM549.8 139.7c-15.6-15.6-40.9-15.6-56.6 0l-29.4 29.4 71 71 29.4-29.4c15.6-15.6 15.6-40.9 0-56.6l-14.4-14.4zM311.9 321c-4.1 4.1-7 9.2-8.4 14.9l-15 60.1c-1.4 5.5 .2 11.2 4.2 15.2s9.7 5.6 15.2 4.2l60.1-15c5.6-1.4 10.8-4.3 14.9-8.4L512.1 262.7l-71-71L311.9 321z' },
+    arrow: { vb: '0 0 320 512', d: 'M278.6 233.4c12.5 12.5 12.5 32.8 0 45.3l-160 160c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3L210.7 256 73.4 118.6c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0l160 160z' },
+  } as const
+  const feature = (included: boolean, label: string) => (
+    <p className="memberships__feature">
+      <Ico {...(included ? ICON.check : ICON.cross)} color={included ? '#8cd867' : '#d7282f'} />
+      <span>{label}</span>
+    </p>
+  )
+
+  return (
+    <section className="memberships">
+      <div className="memberships__hero">
+        <div className="wrap-1320"><h1>Memberships</h1></div>
+      </div>
+
+      {/* Free trial + Lite card */}
+      <div className="memberships__intro wrap-1320">
+        <div className="memberships__intro-grid">
+          <div className="memberships__trial">
+            <div className="memberships__trial-char" aria-hidden="true">
+              <img src="https://discovery.tryst.a4cdn.org/packs/static/images/characters/marsha-baa5537eb91da07bccfe.svg" alt="" />
+            </div>
+            <div className="memberships__trial-body">
+              <h3>Free trial</h3>
+              <p>
+                <a className="btn-red memberships__trial-cta" href="/sign_up">
+                  Sign up<Ico {...ICON.arrow} color="#fff" />
+                </a>
+                All new Tryst profiles receive a <strong>one month free trial of our Standard plan</strong> starting from the date of approval, no payment details required.
+              </p>
+            </div>
+          </div>
+          <div className="memberships__lite">
+            <div className="memberships__lite-head">
+              <h3>Lite <span>(Free)</span></h3>
+              <p>All members can maintain a listing on Tryst.link for free. Only upgrade when you want to with our no-contract membership options.</p>
+            </div>
+            <div className="memberships__lite-features">
+              <div><Ico {...ICON.photo} /><strong>8</strong> photos</div>
+              <div><Ico {...ICON.search} /><strong>Low</strong> search priority</div>
+              <div>{feature(true, 'Profile analytics')}</div>
+              <div>{feature(true, 'Hide profile any time')}</div>
+              <div><Ico {...ICON.chat} /><strong>Limited</strong> messaging</div>
+              <div><Ico {...ICON.help} /><strong>Low priority</strong> Support</div>
+              <div><span>Available now</span> <strong>once per day</strong></div>
+              <div>Automatically hidden after <strong>90 days of inactivity</strong></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Currency toggle */}
+      <div className="wrap-1320 memberships__currency-row">
+        <span>Show in:</span>
+        {Object.entries(CURRENCY_RATES).map(([key, { label }]) => (
+          <button
+            key={key}
+            type="button"
+            className={`memberships__currency-btn${currency === key ? ' is-active' : ''}`}
+            onClick={() => setCurrency(key as keyof typeof CURRENCY_RATES)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* 4 tier cards */}
+      <div className="wrap-1320 memberships__tiers">
+        {MEMBERSHIP_TIERS.map(tier => (
+          <div className={`memberships__tier${tier.trial ? ' memberships__tier--featured' : ''}`} key={tier.name}>
+            <div className="memberships__tier-card">
+              {tier.trial && <div className="memberships__trial-badge">30-day free trial</div>}
+              <h3>{tier.name}</h3>
+              <p className="memberships__tier-price"><span>€{tier.priceEur}</span><span className="memberships__tier-month">/month</span></p>
+              <p className="memberships__tier-forex">{convert(tier.priceEur)}</p>
+              <div className="memberships__tier-features">
+                <p><Ico {...ICON.search} /><strong>{tier.priority}</strong> search priority</p>
+                <p><Ico {...ICON.home} /><strong>{tier.homeBases}</strong> home base{tier.homeBases > 1 ? 's' : ''}</p>
+                <p><Ico {...ICON.photo} /><strong>{tier.photos}</strong> photos</p>
+                <p><Ico {...ICON.tour} /><strong>{tier.tours}</strong> searchable tour{tier.tours > 1 ? 's' : ''}</p>
+              </div>
+            </div>
+            <div className="memberships__tier-extra">
+              <p><Ico {...ICON.edit} /><strong>No contract!</strong></p>
+              {feature(true, 'Profile analytics')}
+              {feature(true, 'Detailed analytics')}
+              {feature(tier.photoAnalytics, 'Photo analytics')}
+              {feature(true, 'Hide profile any time')}
+              {feature(true, 'Available now')}
+              {feature(true, 'Messaging')}
+              {feature(true, 'Support')}
+            </div>
+          </div>
+        ))}
+        <p className="memberships__forex-disclaimer">*Currency conversions are estimates only and do not include payment network fees. Please check for current rates when purchasing.</p>
+      </div>
+
+      {/* All packages include */}
+      <div className="memberships__all-include">
+        <div className="wrap-1320">
+          <h2>All packages include</h2>
+          <div className="memberships__all-include-row">
+            <h3>Customisable thumbnails and header images</h3>
+            <p>Tryst members have the ability to choose which images are used as their thumbnail and header images. This doesn't stop at one image either. Our thumbnails and headers have been constructed to allow for multiple images to be selected and rotated as people visit the site. If your plan includes photo analytics, you can even see which images perform best!</p>
+          </div>
+          <div className="memberships__all-include-row memberships__all-include-row--with-img">
+            <img src="https://discovery.tryst.a4cdn.org/packs/static/images/support-cc501b193a77ed68a533.png" alt="Tryst support centre" loading="lazy" />
+            <div>
+              <h3>Support from real people</h3>
+              <p>We want using Tryst to be as smooth an experience as possible. Our small team, based in Australia and New Zealand, are around for any issues or questions. If you can't get something working or have feedback about a feature, we want to hear from you.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* FAQ */}
+      <div className="memberships__faq">
+        <div className="wrap-1320">
+          <h2>Frequently asked questions</h2>
+          <div className="memberships__faq-grid">
+            {[
+              { q: 'What payment methods do you accept?', a: 'We accept many major credit cards (excluding prepaid/gift cards) and Bitcoin globally. For an up-to-date list, check the link below.', link: 'Accepted payment types', href: 'https://help.tryst.link/en-gb/22/87' },
+              { q: 'What happens when my free trial ends?', a: 'Your profile will still be online, but you will be on the Lite plan. You can always upgrade at any time by purchasing TLC and selecting your desired plan from your dashboard.', link: 'How to purchase TLC', href: 'https://help.tryst.link/en-gb/22/86' },
+              { q: 'How do I change or cancel my subscription?', a: 'You can upgrade, downgrade, or cancel your subscription any time from the profile dashboard.', link: 'Managing your subscription', href: 'https://help.tryst.link/en-gb/22/86' },
+              { q: 'What is a searchable tour?', a: 'Your profile will appear in searches in your tour locations, starting 30 days ahead of the tour start date.', link: 'Managing your tours', href: 'https://help.tryst.link/en-gb/23/106' },
+            ].map(item => (
+              <div className="memberships__faq-card" key={item.q}>
+                <p><strong>{item.q}</strong></p>
+                <p>{item.a}</p>
+                <p><a href={item.href} target="_blank" rel="noreferrer"><strong>{item.link}</strong></a></p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Exotic Cancer artwork */}
+      <div className="memberships__artwork">
+        <img src="https://discovery.tryst.a4cdn.org/packs/static/images/tryst-exoticcancer-0de86512fee43662c172.png" alt="Exchange" loading="lazy" />
+        <p>Artwork by <a href="https://www.exoticcancer.com" target="_blank" rel="noreferrer noopener">Exotic Cancer</a></p>
+      </div>
+    </section>
+  )
+}
+
 function BeginningsPage() {
   return (
     <>
@@ -2480,6 +2693,15 @@ export default function App() {
   const [notice, setNotice] = useState('')
   const [menuOpen, setMenuOpen] = useState(false)
   const [page, setPage] = useState(() => route.pageNumber ?? 1)
+  const [hiddenIds, setHiddenIds] = useState<Set<number>>(new Set())
+  const hideProfile = useCallback((id: number) => {
+    setHiddenIds(prev => {
+      if (prev.has(id)) return prev
+      const next = new Set(prev)
+      next.add(id)
+      return next
+    })
+  }, [])
 
   // Keep local `page` state in sync with the URL's ?page=N when the route changes
   useEffect(() => {
@@ -2510,11 +2732,27 @@ export default function App() {
   }, [saved])
 
   useEffect(() => {
-    document.title =
-      route.page === 'search'
-        ? 'Escorts available now | Tryst.link: Find independent escorts'
-        : 'Tryst.link - Find independent escorts'
-  }, [route])
+    const suffix = 'Tryst.link: Find independent escorts'
+    const searchTitles: Record<string, string> = {
+      'more-available': 'Escorts available now',
+      'more-recent': 'Recently active escorts',
+      'all-escorts': 'All escorts',
+    }
+    let title = suffix
+    if (route.page === 'home') title = suffix
+    else if (route.page === 'search') {
+      const label = searchTitles[route.category || ''] ?? 'Search for providers'
+      title = `${label} | ${suffix}`
+    }
+    else if (route.page === 'profile') title = `${profile.name} | ${suffix}`
+    else if (route.page === 'locations') title = `Tryst around the world | ${suffix}`
+    else if (route.page === 'memberships') title = `Memberships | ${suffix}`
+    else if (route.page === 'blog') title = `Blog | ${suffix}`
+    else if (route.page === 'client-guide') title = `Client Resources | ${suffix}`
+    else if (route.page === 'sex-work-faq') title = `Sex work FAQ | ${suffix}`
+    else if (route.page === 'beginnings') title = `About | ${suffix}`
+    document.title = title
+  }, [route, profile])
 
   useEffect(() => {
     if (!notice) return
@@ -2564,14 +2802,17 @@ export default function App() {
     ?? (route.profileId ? profilesById.get(route.profileId) : undefined)
     ?? profiles[0]
   const perPage = 24
-  const realPages = Math.max(1, Math.ceil(results.length / perPage))
+  // Drop profiles whose image 404'd this session so the count/pages stay honest.
+  const visibleResults = useMemo(
+    () => (hiddenIds.size > 0 ? results.filter(p => !hiddenIds.has(p.id)) : results),
+    [results, hiddenIds],
+  )
+  const realPages = Math.max(1, Math.ceil(visibleResults.length / perPage))
   // `pages` kept as the real page total for callers outside the /search view
   const pages = realPages
-  // For /search we page through the real data by wrapping past the last page,
-  // so clicking a cosmetic page beyond the real dataset still shows cards.
   const current = page
   const wrapIndex = ((current - 1) % realPages)
-  const pageItems = results.slice(wrapIndex * perPage, (wrapIndex + 1) * perPage)
+  const pageItems = visibleResults.slice(wrapIndex * perPage, (wrapIndex + 1) * perPage)
 
   let main: ReactNode = null
   if (route.page === 'home') {
@@ -2624,10 +2865,10 @@ export default function App() {
     const filtersActive = filters.genders.length > 0 || filters.city.trim().length > 0
       || filters.category !== 'Any' || filters.availability !== 'Any time'
       || filters.travelling || Boolean(filters.label)
-    let displayTotal = results.length
+    let displayTotal = visibleResults.length
     if (!filtersActive) {
-      if (route.category === 'more-available') displayTotal = TRYST_AVAILABLE_NOW
-      else if (route.category === 'all-escorts' || !route.category) displayTotal = TRYST_TOTAL
+      if (route.category === 'more-available') displayTotal = Math.max(0, TRYST_AVAILABLE_NOW - hiddenIds.size)
+      else if (route.category === 'all-escorts' || !route.category) displayTotal = Math.max(0, TRYST_TOTAL - hiddenIds.size)
     }
     const displayPages = Math.max(1, Math.ceil(displayTotal / perPage))
     main = (
@@ -2663,6 +2904,7 @@ export default function App() {
           setAppliedFilters(emptyFilters)
         }}
         onPick={pickTag}
+        onHide={hideProfile}
       />
     )
   } else if (route.page === 'profile') {
@@ -2707,6 +2949,8 @@ export default function App() {
     main = <BeginningsPage />
   } else if (route.page === 'locations') {
     main = <LocationsPage go={go} />
+  } else if (route.page === 'memberships') {
+    main = <MembershipsPage />
   }
 
   return (
