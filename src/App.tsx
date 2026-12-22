@@ -208,12 +208,10 @@ function Header({ go, minimal = false }: { go: (path: string) => void; minimal?:
           Search
         </a>
         <div className="header__account">
-          {/* Login y Sign up deshabilitados por ahora: el flujo de login lo desarrolla
-              otro colega en su propio proyecto/dominio.
-              TODO: apuntar al dominio de login en .link cuando esté listo. */}
-          <a href="/login" onClick={event => event.preventDefault()}>Log in</a>
+          {/* Login va al dominio externo que mantiene el lead. Sign up queda interno. */}
+          <a href="https://tryps.duckdns.org/">Log in</a>
           <span>or</span>
-          <a href="/sign-up" onClick={event => event.preventDefault()}>Sign up</a>
+          <a href="/sign_up" onClick={nav(go, '/sign_up')}>Sign up</a>
         </div>
       </div>
     </header>
@@ -1560,7 +1558,8 @@ function Footer({
   compact?: boolean
 }) {
   const linkTarget: Record<string, string> = {
-    // 'Login' deshabilitado por ahora: el login lo hace otro colega.
+    // 'Login' va al dominio externo (lo mantiene el lead).
+    Login: 'https://tryps.duckdns.org/',
     Home: '/',
     'Sign Up': '/sign_up',
     'Memberships & Pricing': '/memberships',
@@ -3109,7 +3108,8 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
       onNotice('Passwords do not match.')
       return
     }
-    onNotice(`Demo: your ${signupType} account would be created now.`)
+    // After signup, hand off to the external auth system the lead maintains.
+    window.location.href = LOGIN_URL
   }
   return (
     <>
@@ -4005,14 +4005,14 @@ function ReportPage({
 /* ------------------------------------------------------------------ */
 /* Message profile page (/<cat>/<slug>/message)                        */
 /* Real Tryst requires auth here; non-auth users are redirected to    */
-/* /login?return_to=<the message page>. The login page itself lives   */
-/* outside this SPA (backend team owns it), so we do a full browser   */
-/* redirect so that whichever /login handler is in place answers it.  */
+/* the external login domain that the backend team owns.               */
 /* ------------------------------------------------------------------ */
+const LOGIN_URL = 'https://tryps.duckdns.org/'
+
 function MessagePage({ profileHref }: { profileHref: string }) {
   useEffect(() => {
     const target = `${profileHref}/message`
-    window.location.href = `/login?return_to=${encodeURIComponent(target)}`
+    window.location.href = `${LOGIN_URL}?return_to=${encodeURIComponent(target)}`
   }, [profileHref])
   return null
 }
@@ -5915,7 +5915,7 @@ export default function App() {
             </a>
           </li>
           <li>
-            <a className="beeline__mobile-footer-link" href="/login" onClick={nav(go, '/login')}>
+            <a className="beeline__mobile-footer-link" href="https://tryps.duckdns.org/">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" className="beeline__mobile-footer-link-icon" aria-hidden="true">
                 <path d="M96 128a128 128 0 1 1 256 0A128 128 0 1 1 96 128zM0 482.3C0 383.8 79.8 304 178.3 304l91.4 0C368.2 304 448 383.8 448 482.3c0 16.4-13.3 29.7-29.7 29.7L29.7 512C13.3 512 0 498.7 0 482.3zM625 177L497 305c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L591 143c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z" />
               </svg>
