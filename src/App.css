@@ -7151,6 +7151,7 @@ button.profile__badge:hover { color: var(--red); }
 }
 .report-page__submit:hover { background: #7e252e; }
 
+
 /* Report profile modal */
 .report-modal {
   position: fixed;

@@ -40,13 +40,14 @@ import type { Profile } from './data'
 type Route = {
   page:
     | 'home' | 'search' | 'profile'
-    | 'blog' | 'blog-post' | 'client-guide' | 'sex-work-faq' | 'faq' | 'beginnings' | 'locations' | 'memberships' | 'kb' | 'social' | 'legal' | 'sign-up' | 'report'
+    | 'blog' | 'blog-post' | 'client-guide' | 'sex-work-faq' | 'faq' | 'beginnings' | 'locations' | 'memberships' | 'kb' | 'social' | 'legal' | 'sign-up' | 'report' | 'message'
   legalSlug?: string
   signupType?: 'client' | 'provider'
   profileId?: number
   profileHref?: string
   reportProfileId?: string
   reportType?: string
+  messageProfileHref?: string
   category?: string
   pageNumber?: number
   city?: string
@@ -60,6 +61,8 @@ function routeFromPath(path: string): Route {
   const pageNumber = Number(params.get('page')) || undefined
   const profileMatch = pathname.match(/^\/profile\/(\d+)/)
   if (profileMatch) return { page: 'profile', profileId: Number(profileMatch[1]) }
+  const messageMatch = pathname.match(/^(\/(?:escort|online|massage|bdsm|duo)\/[^/?#]+)\/message\/?$/i)
+  if (messageMatch) return { page: 'message', messageProfileHref: messageMatch[1] }
   const slugMatch = pathname.match(/^\/(escort|online|massage|bdsm|duo)\/[^/?#]+/i)
   if (slugMatch) return { page: 'profile', profileHref: pathname }
   if (pathname.startsWith('/blog/client-resources')) return { page: 'client-guide' }
@@ -1781,9 +1784,10 @@ function ProfilePage({
   onHide?: (id: number) => void
   go: (path: string) => void
 }) {
-  const handleMessage = () => {
-    // Messaging requires an account on real Tryst, so route to client sign-up.
-    go(`/sign_up?type=client`)
+  const messageHref = profile.href ? `${profile.href}/message` : `/profile/${profile.id}/message`
+  const handleMessage = (e: ReactMouseEvent) => {
+    e.preventDefault()
+    go(messageHref)
   }
   // Report button goes to our internal /reports/new page (replica of
   // app.tryst.link/reports/new). Profile UUID is embedded in the photo CDN
@@ -2121,9 +2125,15 @@ function ProfilePage({
         <div className="profile__contact-section" id="profile-contact">
           <div className="profile__contact-header">
             <h2>Contact</h2>
-            <button type="button" className="btn-red profile__message-btn" onClick={handleMessage}>
-              <span className="profile__msg-icon">&#9993;</span> Message Me
-            </button>
+            <a
+              className="btn-red profile__message-btn btn btn-red rounded-1"
+              href={messageHref}
+              onClick={handleMessage}
+              data-analytics-action="Message"
+            >
+              <span className="profile__msg-icon">&#9993;</span>
+              <span>Message Me</span>
+            </a>
           </div>
           {profile.socialLinks && profile.socialLinks.length > 0 && (
             <div className="profile__social-list">
@@ -3992,6 +4002,21 @@ function ReportPage({
   )
 }
 
+/* ------------------------------------------------------------------ */
+/* Message profile page (/<cat>/<slug>/message)                        */
+/* Real Tryst requires auth here; non-auth users are redirected to    */
+/* /login?return_to=<the message page>. The login page itself lives   */
+/* outside this SPA (backend team owns it), so we do a full browser   */
+/* redirect so that whichever /login handler is in place answers it.  */
+/* ------------------------------------------------------------------ */
+function MessagePage({ profileHref }: { profileHref: string }) {
+  useEffect(() => {
+    const target = `${profileHref}/message`
+    window.location.href = `/login?return_to=${encodeURIComponent(target)}`
+  }, [profileHref])
+  return null
+}
+
 function LegalPage({ slug }: { slug: string }) {
   const page = LEGAL_PAGES[slug]
   if (!page) {
@@ -5633,6 +5658,7 @@ export default function App() {
     else if (route.page === 'social') title = `Finding Tryst.link Online | ${suffix}`
     else if (route.page === 'sign-up') title = `Join Tryst.link | ${suffix}`
     else if (route.page === 'report') title = `Report this profile | ${suffix}`
+    else if (route.page === 'message') title = `Message | ${suffix}`
     else if (route.page === 'legal') {
       const legal = LEGAL_PAGES[route.legalSlug || '']
       title = `${legal?.title || 'Legal'} | ${suffix}`
@@ -5852,6 +5878,8 @@ export default function App() {
     main = <SignUpPage signupType={route.signupType} go={go} onNotice={setNotice} />
   } else if (route.page === 'report') {
     main = <ReportPage profileId={route.reportProfileId} type={route.reportType} go={go} onNotice={setNotice} />
+  } else if (route.page === 'message') {
+    main = <MessagePage profileHref={route.messageProfileHref || ''} />
   } else if (route.page === 'legal') {
     main = <LegalPage slug={route.legalSlug || ''} />
   } else if (route.page === 'beginnings') {
