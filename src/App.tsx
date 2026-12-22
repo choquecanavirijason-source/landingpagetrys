@@ -2,22 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent, MouseEvent as ReactMouseEvent, ReactNode } from 'react'
 import './App.css'
 import { icons } from './icons'
-import heroArt from './assets/figma/home-hero.png'
-import heroArtWide from './assets/figma/home-hero-wide.png'
 import {
-  beginningsGoals,
   blogImages,
   blogNav,
   blogPostsFull,
   blogTags,
   clientPosts,
-  faqVideos,
-  sexWorkFaq,
 } from './pages'
 import type { BlogCard } from './pages'
 import {
   availabilityOptions,
-  categories,
   cityList,
   genderToCategory,
   profilesById,
@@ -35,17 +29,10 @@ import {
   interviews,
   photoFor,
   profiles,
-  sortOptions,
   supportColumns,
   testimonials,
 } from './data'
 import type { Profile } from './data'
-
-/* In the Figma file the hero and footer logo <img> elements are empty (the
-   file was imported from the web and those images were not embedded).
-   Their exact space is reserved so the layout matches the design.
-   Set to true to show local logo placeholders. */
-const SHOW_PLACEHOLDER_LOGOS = false
 
 /* ------------------------------------------------------------------ */
 /* Routing                                                             */
@@ -53,11 +40,13 @@ const SHOW_PLACEHOLDER_LOGOS = false
 type Route = {
   page:
     | 'home' | 'search' | 'profile'
-    | 'blog' | 'blog-post' | 'client-guide' | 'sex-work-faq' | 'faq' | 'beginnings' | 'locations' | 'memberships' | 'kb' | 'social' | 'legal' | 'sign-up'
+    | 'blog' | 'blog-post' | 'client-guide' | 'sex-work-faq' | 'faq' | 'beginnings' | 'locations' | 'memberships' | 'kb' | 'social' | 'legal' | 'sign-up' | 'report'
   legalSlug?: string
   signupType?: 'client' | 'provider'
   profileId?: number
   profileHref?: string
+  reportProfileId?: string
+  reportType?: string
   category?: string
   pageNumber?: number
   city?: string
@@ -77,6 +66,13 @@ function routeFromPath(path: string): Route {
   const blogPostMatch = pathname.match(/^\/blog\/([a-z0-9-]+)\/?$/i)
   if (blogPostMatch) return { page: 'blog-post', slug: blogPostMatch[1] }
   if (pathname.startsWith('/blog')) return { page: 'blog' }
+  if (pathname.startsWith('/reports/new') || pathname.startsWith('/reports')) {
+    return {
+      page: 'report',
+      reportProfileId: params.get('profile_id') || undefined,
+      reportType: params.get('type') || undefined,
+    }
+  }
   if (pathname.startsWith('/sex-work-faq')) return { page: 'sex-work-faq' }
   if (pathname.startsWith('/faq')) return { page: 'faq' }
   if (pathname.startsWith('/en-gb')) return { page: 'kb' }
@@ -1770,6 +1766,8 @@ function ProfilePage({
   savedIds,
   onToggleSaveId,
   onOpenProfile,
+  onHide,
+  go,
 }: {
   profile: Profile
   saved: boolean
@@ -1780,7 +1778,24 @@ function ProfilePage({
   savedIds: number[]
   onToggleSaveId: (id: number) => void
   onOpenProfile: (id: number) => void
+  onHide?: (id: number) => void
+  go: (path: string) => void
 }) {
+  const handleMessage = () => {
+    // Messaging requires an account on real Tryst, so route to client sign-up.
+    go(`/sign_up?type=client`)
+  }
+  // Report button goes to our internal /reports/new page (replica of
+  // app.tryst.link/reports/new). Profile UUID is embedded in the photo CDN
+  // path (…/profiles/<uuid>/photos/…), so pick it from there when available.
+  const profileUuidMatch = (profile.photoUrl || '').match(/\/profiles\/([0-9a-f-]{36})\//i)
+  const reportHref = profileUuidMatch
+    ? `/reports/new?profile_id=${profileUuidMatch[1]}`
+    : '/reports/new'
+  const handleReport = (e: ReactMouseEvent) => {
+    e.preventDefault()
+    go(reportHref)
+  }
   const galleryRef = useRef<HTMLDivElement>(null)
   const [activeSection, setActiveSection] = useState('')
   const galleryUrls = profile.photoUrls && profile.photoUrls.length > 0 ? profile.photoUrls : null
@@ -1962,7 +1977,13 @@ function ProfilePage({
       <div className="profile__inner">
         {/* Report */}
         <div className="profile__report-row">
-          <button type="button" className="profile__report-btn" onClick={demo('Report')}>Report this profile</button>
+          <a
+            className="profile__report-btn btn btn-sm btn-red"
+            href={reportHref}
+            onClick={handleReport}
+          >
+            Report this profile
+          </a>
         </div>
 
         {/* Details + Availability */}
@@ -2100,7 +2121,7 @@ function ProfilePage({
         <div className="profile__contact-section" id="profile-contact">
           <div className="profile__contact-header">
             <h2>Contact</h2>
-            <button type="button" className="btn-red profile__message-btn" onClick={demo('Message')}>
+            <button type="button" className="btn-red profile__message-btn" onClick={handleMessage}>
               <span className="profile__msg-icon">&#9993;</span> Message Me
             </button>
           </div>
@@ -2147,6 +2168,7 @@ function ProfilePage({
                       saved={savedIds.includes(p.id)}
                       onToggleSave={() => onToggleSaveId(p.id)}
                       onOpen={() => onOpenProfile(p.id)}
+                      onHide={onHide}
                     />
                   ))}
                 </div>
@@ -2171,6 +2193,7 @@ function ProfilePage({
                       saved={savedIds.includes(p.id)}
                       onToggleSave={() => onToggleSaveId(p.id)}
                       onOpen={() => onOpenProfile(p.id)}
+                      onHide={onHide}
                     />
                   ))}
                 </div>
@@ -2193,6 +2216,7 @@ function ProfilePage({
           </div>
         </div>
       </div>
+
     </section>
   )
 }
@@ -3052,11 +3076,29 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
   const isProvider = signupType === 'provider'
   const otherType = isProvider ? 'client' : 'provider'
   const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [passwordConfirm, setPasswordConfirm] = useState('')
+  const passwordConfirmRef = useRef<HTMLInputElement | null>(null)
   const emailWarnDomains = ['aol.com', 'yahoo.com', 'verizon.net']
   const emailDomain = email.split('@')[1] || ''
   const showEmailWarning = emailWarnDomains.includes(emailDomain.toLowerCase())
+  // DOB max = today minus 18 years (so the HTML date picker enforces age >= 18)
+  const dobMax = useMemo(() => {
+    const d = new Date()
+    d.setFullYear(d.getFullYear() - 18)
+    return d.toISOString().slice(0, 10)
+  }, [])
+  useEffect(() => {
+    const el = passwordConfirmRef.current
+    if (!el) return
+    el.setCustomValidity(passwordConfirm && password !== passwordConfirm ? 'Passwords do not match' : '')
+  }, [password, passwordConfirm])
   const onSubmit = (e: FormEvent) => {
     e.preventDefault()
+    if (password !== passwordConfirm) {
+      onNotice('Passwords do not match.')
+      return
+    }
     onNotice(`Demo: your ${signupType} account would be created now.`)
   }
   return (
@@ -3119,15 +3161,18 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
           </p>
         </div>
 
-        <form onSubmit={onSubmit} className="signup__form">
+        <form onSubmit={onSubmit} className="signup__form" action={`/sign_up?type=${signupType}`} method="post" noValidate={false}>
+          <input type="hidden" name="user_type" value={signupType} />
           <div className="signup__field">
             <label htmlFor="signup-name" className="signup__label signup__label--required">
               {isProvider ? 'Working name' : 'Display name'}
             </label>
             <input
               id="signup-name"
+              name="name"
               type="text"
               required
+              maxLength={50}
               className="signup__input"
             />
             <p className="signup__hint">
@@ -3152,6 +3197,7 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
             )}
             <input
               id="signup-email"
+              name="login"
               type="email"
               autoComplete="email"
               required
@@ -3170,10 +3216,13 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
             <label htmlFor="signup-password" className="signup__label signup__label--required">Password</label>
             <input
               id="signup-password"
+              name="password"
               type="password"
               autoComplete="new-password"
               required
               minLength={8}
+              value={password}
+              onChange={e => setPassword(e.target.value)}
               className="signup__input"
             />
             <p className="signup__hint">
@@ -3187,10 +3236,14 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
             <label htmlFor="signup-password2" className="signup__label signup__label--required">Repeat your password</label>
             <input
               id="signup-password2"
+              name="password-confirm"
+              ref={passwordConfirmRef}
               type="password"
               autoComplete="new-password"
               required
               minLength={8}
+              value={passwordConfirm}
+              onChange={e => setPasswordConfirm(e.target.value)}
               className="signup__input"
             />
           </div>
@@ -3201,6 +3254,7 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
                 <label htmlFor="signup-about" className="signup__label signup__label--required">About</label>
                 <textarea
                   id="signup-about"
+                  name="about"
                   required
                   maxLength={300}
                   className="signup__input signup__input--textarea"
@@ -3215,8 +3269,10 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
                 <label htmlFor="signup-dob" className="signup__label signup__label--required">Date of birth</label>
                 <input
                   id="signup-dob"
+                  name="date_of_birth"
                   type="date"
                   required
+                  max={dobMax}
                   className="signup__input"
                 />
               </div>
@@ -3224,7 +3280,7 @@ function SignupForm({ signupType, go, onNotice }: { signupType: 'client' | 'prov
           )}
 
           <div className="signup__field signup__field--check">
-            <input id="signup-age" type="checkbox" required className="signup__check" />
+            <input id="signup-age" name="age_check" value="1" type="checkbox" required className="signup__check" />
             <label htmlFor="signup-age" className="signup__check-label">
               I agree to the platform policies and that I am over the age of 18 and the age of majority in my
               jurisdiction.
@@ -3791,6 +3847,149 @@ const LEGAL_PAGES: Record<string, LegalPageDef> = {
 <p>legal@tryst.link</p>
     `.trim(),
   },
+}
+
+/* ------------------------------------------------------------------ */
+/* Report profile page (/reports/new?profile_id=…&type=…)              */
+/* ------------------------------------------------------------------ */
+type ReportReason = { label: string; type: string; href?: string }
+
+const REPORT_REASONS: ReportReason[] = [
+  { label: 'Content or photos are stolen', type: 'stolen_content' },
+  { label: 'Content is offensive or breaches Tryst policies', type: 'policy_breach' },
+  { label: 'This profile is impersonating someone else', type: 'impersonation' },
+  { label: 'These contact details belong to me or someone I know', type: 'contact_details' },
+  { label: 'Report a scam, make a complaint, or report behaviour that breaches the Assembly Four Code of Conduct', type: 'behaviour' },
+  { label: 'This is my account but I can no longer access it', type: 'account_recovery', href: '/support/new?type=account_recovery' },
+]
+
+const REPORT_TYPE_INTRO: Record<string, string> = {
+  stolen_content: "Tell us about the stolen content. We take copyright and image theft very seriously.",
+  policy_breach: "Tell us which Tryst policy this profile is breaching, and include as much detail as possible.",
+  impersonation: "If this profile is pretending to be someone else, let us know. We may ask for proof of identity.",
+  contact_details: "If the contact details on this profile belong to you (or someone you know), tell us so we can review and remove them.",
+  behaviour: "Report a scam, complaint, or conduct breach. Our Trust & Safety team will investigate.",
+}
+
+function ReportPage({
+  profileId,
+  type,
+  go,
+  onNotice,
+}: {
+  profileId?: string
+  type?: string
+  go: (path: string) => void
+  onNotice: (m: string) => void
+}) {
+  const profile = profileId
+    ? [...profiles, ...profilesById.values()].find(p => (p.photoUrl || '').includes(`/profiles/${profileId}/`))
+    : undefined
+  const displayName = profile?.name || 'this profile'
+
+  const nav = (path: string) => (e: ReactMouseEvent) => {
+    e.preventDefault()
+    go(path)
+  }
+
+  const [detail, setDetail] = useState('')
+  const [email, setEmail] = useState('')
+  const onSubmit = (e: FormEvent) => {
+    e.preventDefault()
+    setDetail('')
+    setEmail('')
+    onNotice('Report submitted. Thanks — our Trust & Safety team will review it shortly.')
+    go('/')
+  }
+
+  const reasonParam = (t: string) => `/reports/new${profileId ? `?profile_id=${profileId}&type=${t}` : `?type=${t}`}`
+
+  // Detail form: shown once a type has been chosen
+  if (type && REPORT_TYPE_INTRO[type]) {
+    return (
+      <section className="report-page">
+        <div className="report-page__inner">
+          <a
+            className="report-page__back"
+            href={`/reports/new${profileId ? `?profile_id=${profileId}` : ''}`}
+            onClick={nav(`/reports/new${profileId ? `?profile_id=${profileId}` : ''}`)}
+          >
+            ← Back to report reasons
+          </a>
+          <h1 className="report-page__title">Report {displayName}</h1>
+          <p className="report-page__lead">{REPORT_TYPE_INTRO[type]}</p>
+          <div className="report-page__notice">
+            <p>
+              <strong>Note:</strong> Abusing this functionality by making false or misleading reports can result in
+              permanent suspension from current and future platforms by Assembly Four.
+            </p>
+          </div>
+          <form onSubmit={onSubmit} className="report-page__form">
+            <div className="report-page__field">
+              <label htmlFor="report-detail" className="report-page__label">Details</label>
+              <textarea
+                id="report-detail"
+                required
+                rows={6}
+                maxLength={1000}
+                value={detail}
+                onChange={e => setDetail(e.target.value)}
+                className="report-page__input report-page__input--textarea"
+                placeholder="Please describe the issue in as much detail as possible."
+              />
+            </div>
+            <div className="report-page__field">
+              <label htmlFor="report-email" className="report-page__label">Your email (optional)</label>
+              <input
+                id="report-email"
+                type="email"
+                value={email}
+                onChange={e => setEmail(e.target.value)}
+                className="report-page__input"
+                placeholder="So we can follow up with you"
+              />
+            </div>
+            <div className="report-page__actions">
+              <button type="submit" className="report-page__submit">Submit report</button>
+            </div>
+          </form>
+        </div>
+      </section>
+    )
+  }
+
+  // Reason-picker list
+  return (
+    <section className="report-page">
+      <div className="report-page__inner">
+        <h1 className="report-page__title">Report this profile or content</h1>
+        <p className="report-page__lead">
+          Help us understand this report, what are you reporting{' '}
+          <span className="report-page__who">{displayName}</span> for?
+        </p>
+        <div className="report-page__notice">
+          <p>
+            <span className="report-page__notice-icon" aria-hidden="true">ⓘ</span>
+            Abusing this functionality by making false or misleading reports can result in permanent suspension from
+            current and future platforms by Assembly Four.
+          </p>
+        </div>
+        <ul className="report-page__list">
+          {REPORT_REASONS.map(r => {
+            const href = r.href ?? reasonParam(r.type)
+            return (
+              <li key={r.type}>
+                <a className="report-page__item" href={href} onClick={nav(href)}>
+                  <span>{r.label}</span>
+                  <span className="report-page__chevron" aria-hidden="true">›</span>
+                </a>
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </section>
+  )
 }
 
 function LegalPage({ slug }: { slug: string }) {
@@ -5433,6 +5632,7 @@ export default function App() {
     else if (route.page === 'kb') title = 'Tryst Knowledge Base'
     else if (route.page === 'social') title = `Finding Tryst.link Online | ${suffix}`
     else if (route.page === 'sign-up') title = `Join Tryst.link | ${suffix}`
+    else if (route.page === 'report') title = `Report this profile | ${suffix}`
     else if (route.page === 'legal') {
       const legal = LEGAL_PAGES[route.legalSlug || '']
       title = `${legal?.title || 'Legal'} | ${suffix}`
@@ -5447,7 +5647,6 @@ export default function App() {
     return () => window.clearTimeout(timer)
   }, [notice])
 
-  const activeCategory = route.category ? categories[route.category] : undefined
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters)
   const source = useMemo(() => {
     // Carousel "See all" routes use the real profile dataset, not the Figma
@@ -5500,8 +5699,6 @@ export default function App() {
     [results, hiddenIds],
   )
   const realPages = Math.max(1, Math.ceil(visibleResults.length / perPage))
-  // `pages` kept as the real page total for callers outside the /search view
-  const pages = realPages
   const current = page
   const wrapIndex = ((current - 1) % realPages)
   const pageItems = visibleResults.slice(wrapIndex * perPage, (wrapIndex + 1) * perPage)
@@ -5613,10 +5810,12 @@ export default function App() {
         onToggleSave={() => toggleSave(profile.id)}
         onBack={() => go('/search')}
         onNotice={setNotice}
-        allProfiles={results.length > 0 ? results : profiles}
+        allProfiles={visibleProfiles}
         savedIds={saved}
         onToggleSaveId={toggleSave}
         onOpenProfile={openProfileId}
+        onHide={hideProfile}
+        go={go}
       />
     )
   } else if (route.page === 'blog') {
@@ -5651,6 +5850,8 @@ export default function App() {
     main = <SocialPage />
   } else if (route.page === 'sign-up') {
     main = <SignUpPage signupType={route.signupType} go={go} onNotice={setNotice} />
+  } else if (route.page === 'report') {
+    main = <ReportPage profileId={route.reportProfileId} type={route.reportType} go={go} onNotice={setNotice} />
   } else if (route.page === 'legal') {
     main = <LegalPage slug={route.legalSlug || ''} />
   } else if (route.page === 'beginnings') {

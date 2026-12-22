@@ -7011,6 +7011,270 @@ button.profile__badge:hover { color: var(--red); }
 @media (min-width: 48em) {
   .signup__title { font-size: 2.625rem; }
 }
+
+/* Report profile page (/reports/new) — replica of app.tryst.link/reports/new */
+.report-page {
+  background: #f4f6f8;
+  min-height: calc(100vh - var(--honeycomb-header-height, 64px));
+  padding: 3rem 1rem 5rem;
+}
+.report-page__inner {
+  max-width: 640px;
+  margin: 0 auto;
+  background: #fff;
+  border: 1px solid #ecf0f1;
+  border-radius: 0.5rem;
+  padding: 2rem;
+}
+@media (min-width: 48em) {
+  .report-page__inner { padding: 3rem; }
+}
+.report-page__back {
+  display: inline-block;
+  color: #972c37;
+  text-decoration: none;
+  font-weight: 700;
+  margin-bottom: 1.25rem;
+  font-size: 0.9375rem;
+}
+.report-page__back:hover { text-decoration: underline; }
+.report-page__title {
+  font-size: 1.75rem;
+  font-weight: 700;
+  margin: 0 0 1rem;
+  color: #1b1f29;
+  line-height: 1.2;
+}
+@media (min-width: 48em) {
+  .report-page__title { font-size: 2rem; }
+}
+.report-page__lead {
+  color: #495057;
+  font-size: 1rem;
+  line-height: 1.5;
+  margin: 0 0 1.5rem;
+}
+.report-page__who {
+  font-weight: 700;
+  color: #972c37;
+}
+.report-page__notice {
+  background: #f4f6f8;
+  border-radius: 0.5rem;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.report-page__notice p {
+  margin: 0;
+  color: #1b1f29;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.report-page__notice-icon {
+  color: #972c37;
+  font-weight: 700;
+  margin-right: 0.5rem;
+}
+.report-page__list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid #ecf0f1;
+}
+.report-page__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1rem 0;
+  color: #1b1f29;
+  text-decoration: none;
+  border-bottom: 1px solid #ecf0f1;
+  transition: color 0.15s ease;
+}
+.report-page__item:hover { color: #972c37; }
+.report-page__item span:first-child {
+  flex: 1;
+  width: 75%;
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.report-page__chevron {
+  color: #6c757d;
+  font-size: 1.5rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.report-page__form { display: flex; flex-direction: column; gap: 1rem; }
+.report-page__field { display: flex; flex-direction: column; gap: 0.375rem; }
+.report-page__label {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: #1b1f29;
+}
+.report-page__input {
+  padding: 0.75rem 1rem;
+  font-size: 1rem;
+  border: 1px solid #ced4da;
+  border-radius: 0.375rem;
+  background: #fff;
+  color: #1b1f29;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.report-page__input:focus {
+  border-color: #972c37;
+  box-shadow: 0 0 0 0.2rem rgba(151, 44, 55, 0.2);
+}
+.report-page__input--textarea {
+  resize: vertical;
+  min-height: 140px;
+  line-height: 1.5;
+}
+.report-page__actions {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 0.5rem;
+}
+.report-page__submit {
+  background: #972c37;
+  color: #fff;
+  padding: 0.5625em 1.25em;
+  border: 0;
+  border-radius: 0.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  line-height: 1.5;
+  transition: background 0.15s ease;
+}
+.report-page__submit:hover { background: #7e252e; }
+
+/* Report profile modal */
+.report-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1055;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(27, 31, 41, 0.55);
+  animation: report-modal-fade 0.12s ease-out;
+}
+@keyframes report-modal-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.report-modal__dialog {
+  background: #fff;
+  border-radius: 0.5rem;
+  width: 100%;
+  max-width: 520px;
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  box-shadow: 0 1rem 3rem rgba(27, 31, 41, 0.25);
+  display: flex;
+  flex-direction: column;
+}
+.report-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 1.25rem 1.5rem;
+  border-bottom: 1px solid #ecf0f1;
+}
+.report-modal__title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0;
+  color: #1b1f29;
+}
+.report-modal__close {
+  background: transparent;
+  border: 0;
+  font-size: 1.75rem;
+  line-height: 1;
+  color: #6c757d;
+  cursor: pointer;
+  padding: 0.25rem 0.5rem;
+}
+.report-modal__close:hover { color: #1b1f29; }
+.report-modal__body {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.report-modal__intro {
+  margin: 0 0 0.5rem;
+  color: #495057;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+.report-modal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+.report-modal__label {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  color: #1b1f29;
+}
+.report-modal__input {
+  padding: 0.625rem 0.875rem;
+  font-size: 1rem;
+  border: 1px solid #ced4da;
+  border-radius: 0.375rem;
+  background: #fff;
+  color: #1b1f29;
+  font-family: inherit;
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.report-modal__input:focus {
+  border-color: #972c37;
+  box-shadow: 0 0 0 0.2rem rgba(151, 44, 55, 0.2);
+}
+.report-modal__input--textarea {
+  resize: vertical;
+  min-height: 90px;
+  line-height: 1.5;
+}
+.report-modal__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid #ecf0f1;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+}
+.report-modal__cancel,
+.report-modal__submit {
+  padding: 0.5625em 1em;
+  border-radius: 0.5rem;
+  font-size: 1rem;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.report-modal__cancel {
+  background: transparent;
+  border-color: #ced4da;
+  color: #495057;
+}
+.report-modal__cancel:hover { background: #f8f9fa; }
+.report-modal__submit {
+  background: #972c37;
+  color: #fff;
+}
+.report-modal__submit:hover { background: #7e252e; }
+
 .signup__card {
   background: #fff;
   border: 1px solid #ecf0f1;
