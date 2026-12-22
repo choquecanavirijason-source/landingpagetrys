@@ -35,6 +35,12 @@ import {
 import type { Profile } from './data'
 
 /* ------------------------------------------------------------------ */
+/* External login handoff — the lead's auth service lives here.         */
+/* Change this one constant when the domain or path moves.             */
+/* ------------------------------------------------------------------ */
+const LOGIN_URL = 'https://tryps.duckdns.org/log_in'
+
+/* ------------------------------------------------------------------ */
 /* Routing                                                             */
 /* ------------------------------------------------------------------ */
 type Route = {
@@ -209,7 +215,7 @@ function Header({ go, minimal = false }: { go: (path: string) => void; minimal?:
         </a>
         <div className="header__account">
           {/* Login va al dominio externo que mantiene el lead. Sign up queda interno. */}
-          <a href="https://tryps.duckdns.org/">Log in</a>
+          <a href={LOGIN_URL}>Log in</a>
           <span>or</span>
           <a href="/sign_up" onClick={nav(go, '/sign_up')}>Sign up</a>
         </div>
@@ -1559,7 +1565,7 @@ function Footer({
 }) {
   const linkTarget: Record<string, string> = {
     // 'Login' va al dominio externo (lo mantiene el lead).
-    Login: 'https://tryps.duckdns.org/',
+    Login: LOGIN_URL,
     Home: '/',
     'Sign Up': '/sign_up',
     'Memberships & Pricing': '/memberships',
@@ -4007,8 +4013,6 @@ function ReportPage({
 /* Real Tryst requires auth here; non-auth users are redirected to    */
 /* the external login domain that the backend team owns.               */
 /* ------------------------------------------------------------------ */
-const LOGIN_URL = 'https://tryps.duckdns.org/'
-
 function MessagePage({ profileHref }: { profileHref: string }) {
   useEffect(() => {
     const target = `${profileHref}/message`
@@ -5919,7 +5923,7 @@ export default function App() {
             </a>
           </li>
           <li>
-            <a className="beeline__mobile-footer-link" href="https://tryps.duckdns.org/">
+            <a className="beeline__mobile-footer-link" href={LOGIN_URL}>
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 512" className="beeline__mobile-footer-link-icon" aria-hidden="true">
                 <path d="M96 128a128 128 0 1 1 256 0A128 128 0 1 1 96 128zM0 482.3C0 383.8 79.8 304 178.3 304l91.4 0C368.2 304 448 383.8 448 482.3c0 16.4-13.3 29.7-29.7 29.7L29.7 512C13.3 512 0 498.7 0 482.3zM625 177L497 305c-9.4 9.4-24.6 9.4-33.9 0l-64-64c-9.4-9.4-9.4-24.6 0-33.9s24.6-9.4 33.9 0l47 47L591 143c9.4-9.4 24.6-9.4 33.9 0s9.4 24.6 0 33.9z" />
               </svg>
