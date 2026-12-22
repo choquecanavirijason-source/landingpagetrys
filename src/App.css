@@ -2655,7 +2655,9 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 .agegate {
   position: fixed;
   inset: 0;
-  background: #1a1d27;
+  background: rgba(10, 13, 20, 0.88);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   z-index: 100;
   display: flex;
   justify-content: center;

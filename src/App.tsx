@@ -5511,9 +5511,13 @@ function BeginningsPage({ go }: { go: (path: string) => void }) {
 /* ------------------------------------------------------------------ */
 export default function App() {
   const [route, setRoute] = useState<Route>(() => routeFromPath(window.location.pathname + window.location.search))
-  const [ageState, setAgeState] = useState<'pending' | 'agreed' | 'declined'>(() =>
-    sessionStorage.getItem('tryst-age-ok') === 'yes' ? 'agreed' : 'pending',
-  )
+  const [ageState, setAgeState] = useState<'pending' | 'agreed' | 'declined'>(() => {
+    try {
+      return localStorage.getItem('tryst-age-ok') === 'yes' ? 'agreed' : 'pending'
+    } catch {
+      return 'pending'
+    }
+  })
   const [filters, setFilters] = useState<Filters>(emptyFilters)
   const [saved, setSaved] = useState<number[]>(() => {
     try {
@@ -5710,7 +5714,7 @@ export default function App() {
 
   const changeGender = () => {
     setAgeState('agreed')
-    sessionStorage.setItem('tryst-age-ok', 'yes')
+    try { localStorage.setItem('tryst-age-ok', 'yes') } catch { /* ignore */ }
     go('/search')
     window.setTimeout(() => document.querySelector<HTMLElement>('.inline-checkbutton__input')?.focus(), 60)
   }
@@ -6037,7 +6041,7 @@ export default function App() {
           gender={filters.gender}
           declined={ageState === 'declined'}
           onAgree={() => {
-            sessionStorage.setItem('tryst-age-ok', 'yes')
+            try { localStorage.setItem('tryst-age-ok', 'yes') } catch { /* ignore */ }
             setAgeState('agreed')
           }}
           onDecline={() => setAgeState('declined')}
