@@ -53,11 +53,14 @@ const SHOW_PLACEHOLDER_LOGOS = false
 type Route = {
   page:
     | 'home' | 'search' | 'profile'
-    | 'blog' | 'client-guide' | 'sex-work-faq' | 'beginnings' | 'locations' | 'memberships'
+    | 'blog' | 'blog-post' | 'client-guide' | 'sex-work-faq' | 'faq' | 'beginnings' | 'locations' | 'memberships' | 'kb' | 'social' | 'legal'
+  legalSlug?: string
   profileId?: number
   profileHref?: string
   category?: string
   pageNumber?: number
+  city?: string
+  slug?: string
 }
 
 function routeFromPath(path: string): Route {
@@ -70,15 +73,34 @@ function routeFromPath(path: string): Route {
   const slugMatch = pathname.match(/^\/(escort|online|massage|bdsm|duo)\/[^/?#]+/i)
   if (slugMatch) return { page: 'profile', profileHref: pathname }
   if (pathname.startsWith('/blog/client-resources')) return { page: 'client-guide' }
+  const blogPostMatch = pathname.match(/^\/blog\/([a-z0-9-]+)\/?$/i)
+  if (blogPostMatch) return { page: 'blog-post', slug: blogPostMatch[1] }
   if (pathname.startsWith('/blog')) return { page: 'blog' }
   if (pathname.startsWith('/sex-work-faq')) return { page: 'sex-work-faq' }
-  if (pathname.startsWith('/about/beginnings')) return { page: 'beginnings' }
+  if (pathname.startsWith('/faq')) return { page: 'faq' }
+  if (pathname.startsWith('/en-gb')) return { page: 'kb' }
+  if (pathname.startsWith('/social')) return { page: 'social' }
+  if (pathname === '/terms' || pathname.startsWith('/terms')) return { page: 'legal', legalSlug: 'terms' }
+  if (pathname === '/privacy' || pathname.startsWith('/privacy')) return { page: 'legal', legalSlug: 'privacy' }
+  if (pathname === '/advertising-policy' || pathname.startsWith('/advertising-policy')) return { page: 'legal', legalSlug: 'advertising-policy' }
+  if (pathname === '/code-of-conduct' || pathname.startsWith('/code-of-conduct')) return { page: 'legal', legalSlug: 'code-of-conduct' }
+  if (pathname === '/legal-notices' || pathname.startsWith('/legal-notices')) return { page: 'legal', legalSlug: 'legal-notices' }
+  if (pathname === '/anti-exploitation' || pathname.startsWith('/anti-exploitation')) return { page: 'legal', legalSlug: 'anti-exploitation' }
+  if (pathname.startsWith('/about/beginnings') || pathname === '/about' || pathname.startsWith('/about/')) return { page: 'beginnings' }
   if (pathname.startsWith('/locations')) return { page: 'locations' }
   if (pathname.startsWith('/memberships')) return { page: 'memberships' }
   const searchMatch = pathname.match(/^\/search\/([a-z0-9-]+)/)
   if (searchMatch) return { page: 'search', category: searchMatch[1], pageNumber }
   if (pathname.startsWith('/search')) return { page: 'search', pageNumber }
   if (pathname.startsWith('/escorts')) return { page: 'search', category: 'all-escorts', pageNumber }
+  // Country/state/city listing — tryst-style URL like /us/escorts/new-york/manhattan.
+  // We treat it as /search prefilled with the city name (last path segment humanized).
+  const geoMatch = pathname.match(/^\/[a-z]{2}\/escorts(?:\/[^/?#]+){1,2}\/([^/?#]+)/i)
+  if (geoMatch) {
+    const slug = geoMatch[1]
+    const city = slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase())
+    return { page: 'search', city, pageNumber }
+  }
   return { page: 'home' }
 }
 
@@ -1543,6 +1565,7 @@ function Footer({
     'Escort Terms': '/blog/escort-terms-owo-fbsm-bbbj/',
     'Tryst.link FAQ': '/faq',
     'Sex Work FAQ': '/sex-work-faq',
+    'Tryst Status': 'https://tryststatus.link/',
     'Help / Support': '/en-gb',
     About: '/about',
     Social: '/social',
@@ -1625,14 +1648,14 @@ function Footer({
         <div className="footer__cities">
           {footerCities.map(city => (
             <a
-              key={city}
-              href="/search"
+              key={city.href}
+              href={city.href}
               onClick={event => {
                 event.preventDefault()
-                go('/search')
+                go(city.href)
               }}
             >
-              {city}
+              {city.label}
             </a>
           ))}
         </div>
@@ -1780,27 +1803,18 @@ function ProfilePage({
   // jump-bar take its place at top: 0. Scrolling up brings the navbar back
   // in front and slides the jump-bar out of view.
   useEffect(() => {
+    // Only the profile jumpbar visibility. The Header hide/show on scroll is
+    // handled globally in App via --beeline-top so it applies to every page.
     let prevY = window.scrollY
     let ticking = false
-    const root = document.documentElement
     const update = () => {
       const curY = window.scrollY
       const bar = document.querySelector('.profile__jumpbar') as HTMLElement | null
       const atTop = curY < 80
       const scrollingDown = curY > prevY
-      if (atTop) {
-        // at the very top: navbar visible, jumpbar hidden
-        root.style.setProperty('--beeline-top', '0')
-        bar?.classList.add('profile__jumpbar--hidden')
-      } else if (scrollingDown) {
-        // scrolling down: navbar hides, jumpbar takes its place
-        root.style.setProperty('--beeline-top', 'calc(var(--header-height, 64px) * -1)')
-        bar?.classList.remove('profile__jumpbar--hidden')
-      } else if (curY < prevY) {
-        // scrolling up: navbar returns, jumpbar slides out
-        root.style.setProperty('--beeline-top', '0')
-        bar?.classList.add('profile__jumpbar--hidden')
-      }
+      if (atTop) bar?.classList.add('profile__jumpbar--hidden')
+      else if (scrollingDown) bar?.classList.remove('profile__jumpbar--hidden')
+      else if (curY < prevY) bar?.classList.add('profile__jumpbar--hidden')
       prevY = curY
       ticking = false
     }
@@ -1811,10 +1825,7 @@ function ProfilePage({
       }
     }
     window.addEventListener('scroll', onScroll, { passive: true })
-    return () => {
-      window.removeEventListener('scroll', onScroll)
-      root.style.setProperty('--beeline-top', '0')
-    }
+    return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
   const scrollGallery = (dir: number) => {
@@ -2277,74 +2288,1262 @@ function BlogShell({
 /* ------------------------------------------------------------------ */
 /* Sex work FAQ (node 27:6946)                                          */
 /* ------------------------------------------------------------------ */
-function SexWorkFaqPage({ go, onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
+const SEX_WORK_FAQ_CARDS: FaqCard[] = [
+  {
+    q: 'Why do people get into sex work?',
+    body: (
+      <>
+        <p>The sex industry is made up of an incredibly diverse set of individuals, predominately people from marginalised communities. Their experiences within the sex industry are unique and can be different from worker to worker.</p>
+        <p>For many, sex work isn't optional, it is survival. Around the world there are communities of sex workers who lack adequate social safety nets. For these communities, sex work is a stand-in for the welfare system that has failed them. Others started their journey in sex work because they have found it preferential to other employment options in the capitalist structure that dominates life in society today.</p>
+      </>
+    ),
+  },
+  {
+    q: 'Why does sex work need to be decriminalised, not just legalised?',
+    body: (
+      <>
+        <p>Many laws and policies currently used to police the sex industry are moralistic and based on <a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/dont-call-it-sex-trafficking/" target="_blank" rel="noreferrer">misunderstandings of consensual sex work and human trafficking &amp; exploitation</a>. These laws have not only been ineffective in <a href="https://newrepublic.com/article/162823/sex-trafficking-sex-work-sesta-fosta" target="_blank" rel="noreferrer">reducing trafficking</a>, but are responsible for the deaths of and violence towards many sex workers globally. Thanks to the work of thousands of dedicated sex worker organisers throughout the world, change appears to be on the horizon. A number of leading human rights organisations including <a href="https://www.hrw.org/news/2019/08/07/why-sex-work-should-be-decriminalized" target="_blank" rel="noreferrer">Human Rights Watch</a>, <a href="https://www.amnesty.org/en/qa-policy-to-protect-the-human-rights-of-sex-workers/" target="_blank" rel="noreferrer">Amnesty International</a> and the <a href="https://www.thenewhumanitarian.org/news/2012/12/18/new-who-guidelines-urge-decriminalization-sex-work" target="_blank" rel="noreferrer">World Health Organisation</a> have come out in support of sex work.</p>
+        <p>Legalisation means providing some legal framework for some sex workers, but still leaves some sex workers having to break the law to get by. Decriminalising all sex work means <a href="https://decriminalizesex.work/issues-advocacy/international/" target="_blank" rel="noreferrer">reducing the risk of exploitation</a> as sex workers would have the option to report abuse without facing persecutory violence. Human trafficking and exploitation in the sex industry would also likely decline. Sex workers who do not have access to community support or police protection are more likely to become involved with traffickers, organised crime, or exploitative third parties.</p>
+        <p>However, many current decriminalisation frameworks exclude protections for <a href="https://www.papermag.com/red-canary-song-interview-2641163041.html" target="_blank" rel="noreferrer">migrant and undocumented workers</a>. Unfortunately we can't untether sex work from the racist hetero-patriarchy that is dividing communities.</p>
+      </>
+    ),
+  },
+  {
+    q: 'Why are Anti Trafficking orgs often harmful to sex workers?',
+    body: (
+      <p>We recommend that you are extremely cautious about sharing sex work or trafficking statistics which are not endorsed by a sex work advocacy organisation. Many of these statistics are not only blatantly made up (some have even <a href="https://www.washingtonpost.com/news/fact-checker/wp/2015/07/02/are-there-hundreds-of-thousands-of-sex-trafficked-runaways-in-the-united-states/" target="_blank" rel="noreferrer">been denounced</a> by the initial researcher) but they are often used as the basis for harmful carceral legislation. If you would like to educate yourself on human trafficking and sex work, please take a look at our <a href="/blog/sex-work-resources/">recommended reading list</a>.</p>
+    ),
+  },
+  {
+    q: 'Why is sex work stigmatised?',
+    body: (
+      <p>The taboos around sex are pervasive enough in society that the sex industry is viewed with an air of disdain and suspicion. Sex workers, who are entrenched in the sex industry, are radically misunderstood. This misunderstanding has lead to cultural <a href="https://theconversation.com/the-stigma-of-sex-work-comes-with-a-high-cost-79657" target="_blank" rel="noreferrer">stigma against the work</a> that sex workers do.</p>
+    ),
+  },
+  {
+    q: 'Why are many sex workers politically engaged?',
+    body: (
+      <>
+        <p>Everyone seems to have an opinion on sex work. The existence of sex work is political because opponents are denying the right for sex work to exist in any capacity. Considering the multitude of people opposed to sex work, sex workers are forced to live in highly politically charged positions. Organisations have weaponised morality to use as a crutch in blaming sex workers for unrelated societal issues. Sex work is also heavily legislated across the world, with only a handful of countries with full decriminalisation.</p>
+        <p>Sex work is inherently intersectional, there is a lot of overlap between sex workers and other marginalised communities. The oppression of our communities necessitate political involvement.</p>
+      </>
+    ),
+  },
+  {
+    q: 'What is FOSTA/SESTA?',
+    body: (
+      <p>In April 2018, U.S Congress passed a devastating bill package called FOSTA/SESTA (Fight Online Sex Trafficking Act/Stop Enabling Sex Traffickers Act) which saw the beginning of a new era of online violence against sex workers. Under the guise of fighting child sex trafficking, FOSTA/SESTA weakened Section 230 of the Communications Decency Act, making websites responsible for the content their users post. Many websites had a knee jerk reaction and booted sex workers from their platform in fear of prosecution. Further, emboldened authorities were able to take down <a href="http://backpage.com/" target="_blank" rel="noreferrer">Backpage.com</a>, one of the largest advertising sites; sex workers aren't safe anywhere online.</p>
+    ),
+  },
+]
+
+const SEX_WORK_FAQ_VIDEOS = [
+  { title: 'The Biggest Challenges Facing Sex Workers', href: 'https://www.youtube.com/watch?v=knjfRnn3HiE', img: 'https://discovery.tryst.a4cdn.org/packs/static/images/the-archive-biggest-challenges-3f2bd9ff344f50820e4f.jpg' },
+  { title: 'What Sex Workers Wish the Public Knew', href: 'https://www.youtube.com/watch?v=9cErWVFvdus', img: 'https://discovery.tryst.a4cdn.org/packs/static/images/the-archive-things-to-know-cdc3203cb7e4d3603dfb.jpg' },
+  { title: 'Sex Workers on Decriminalisation', href: 'https://www.youtube.com/watch?v=FhxH9GHO9ew', img: 'https://discovery.tryst.a4cdn.org/packs/static/images/the-archive-decrim-beaf42f4a11e1a2336b5.jpg' },
+]
+
+function SexWorkFaqPage({ go, onNotice: _onNotice }: { go: (path: string) => void; onNotice: (m: string) => void }) {
+  const nav = (path: string) => (e: ReactMouseEvent) => {
+    e.preventDefault()
+    go(path)
+  }
   return (
-    <>
-      <section className="pagehead">
-        <h1>Frequently Asked Questions About Sex Work</h1>
-      </section>
-
-      <section className="band band--faq">
-        <div className="wrap-1320 faq">
-          {sexWorkFaq.map(item => (
-            <div className="faq__cell" key={item.q}>
-              <div className="panel panel--tint faq__card">
-                <h2>{item.q}</h2>
-                {item.a.map((para, i) => (
-                  <p className="panel__p" key={i} style={i === 0 ? undefined : { paddingTop: 16 }}>
-                    {para}
-                  </p>
-                ))}
-              </div>
-            </div>
-          ))}
+    <section className="trystfaq">
+      <div className="trystfaq__hero">
+        <div className="trystfaq__container">
+          <div className="trystfaq__hero-row">
+            <h1>Frequently Asked Questions About Sex Work</h1>
+          </div>
         </div>
-      </section>
+      </div>
 
-      <section className="band band--tint band--faqcta">
-        <div className="faq__cta">
-          <h2>Want to know more about sex work?</h2>
-          <p>
+      <div className="trystfaq__band">
+        <div className="trystfaq__container">
+          <div className="trystfaq__grid">
+            {SEX_WORK_FAQ_CARDS.map(card => (
+              <article key={card.q} className="trystfaq__card">
+                <h3>{card.q}</h3>
+                <div className="trystfaq__body">{card.body}</div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="trystfaq__band trystfaq__band--tint">
+        <div className="trystfaq__container">
+          <h2 className="trystfaq__section-title">Want to know more about sex work?</h2>
+          <p className="trystfaq__still-text">
             Most places in the world will have a sex worker organisation or harm reduction group who are dedicated to helping
             workers. These groups often have a multitude of educational resources, as well as reducing the harm perpetuated to
-            sex workers and trafficking victims. We&rsquo;ve put together a <L>global list of organisations</L> working to better
-            the lives of sex workers.
+            sex workers and trafficking victims. We've put together a <a href="/blog/sex-work-resources/" onClick={nav('/blog/sex-work-resources/')}>global list of organisations</a> working to better the lives of sex workers.
           </p>
-          <div className="faq__buttons">
-            <button type="button" className="btn-red" onClick={() => onNotice('Demo: would open the global list of organisations.')}>
-              Sex Work Resources
-            </button>
-            <button type="button" className="btn-red" onClick={() => go('/blog')}>
-              Tryst Blog
-            </button>
+          <div className="trystfaq__buttons">
+            <a className="trystfaq__btn" href="/blog/sex-work-resources/" onClick={nav('/blog/sex-work-resources/')}>Sex Work Resources</a>
+            <a className="trystfaq__btn" href="/blog" onClick={nav('/blog')}>Tryst Blog</a>
+          </div>
+
+          <div className="trystfaq__videos">
+            {SEX_WORK_FAQ_VIDEOS.map(v => (
+              <a key={v.title} className="trystfaq__video" href={v.href} target="_blank" rel="noreferrer">
+                <img src={v.img} alt={v.title} loading="lazy" />
+                <p>{v.title}</p>
+              </a>
+            ))}
+          </div>
+          <div className="trystfaq__playlist">
+            <a className="trystfaq__btn trystfaq__btn--primary" href="https://www.youtube.com/playlist?list=PLEldj03Zp1_J_DbyGJNVZSRGWOkk4Ct8h" target="_blank" rel="noreferrer">Check out the playlist of the whole series</a>
           </div>
         </div>
+      </div>
 
-        <div className="wrap-1320 faq__videos">
-          {faqVideos.map(title => (
-            <div className="faq__video" key={title}>
-              <span className="faq__thumb" aria-hidden="true" />
-              <p>{title}</p>
+      <div className="trystfaq__artwork">
+        <div className="trystfaq__artwork-image" aria-hidden="true" />
+        <p className="trystfaq__artwork-credit">
+          Artwork by <a href="https://www.exoticcancer.com" target="_blank" rel="noreferrer">Exotic Cancer</a>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Tryst.link FAQ (/faq)                                               */
+/* ------------------------------------------------------------------ */
+type FaqCard = {
+  q: string
+  body: ReactNode
+  cta?: { label: string; href: string; external?: boolean }
+}
+type FaqSection = { title: string; cards: FaqCard[] }
+
+const FAQ_SECTIONS: FaqSection[] = [
+  {
+    title: 'General',
+    cards: [
+      {
+        q: 'Who runs Tryst?',
+        body: (
+          <p>
+            A sex work and technologist run social enterprise called{' '}
+            <a href="https://assemblyfour.com/" target="_blank" rel="noreferrer">Assembly Four</a> created and runs Tryst. You
+            may know of us from our first project,{' '}
+            <a href="https://switter.at/about" target="_blank" rel="noreferrer">Switter</a>.
+          </p>
+        ),
+        cta: { label: 'You can read more about why we started Tryst', href: '/about' },
+      },
+      {
+        q: 'Are the providers on Tryst verified?',
+        body: (
+          <p>
+            In order to have an ad which is live on Tryst, workers must submit photo verification. We use this in combination
+            with a handful of other methods to ensure that the person pictured in the advertisement is real and matches the
+            photos. Of course, like any site offering verified profiles, this drastically reduces the likelihood of fake
+            profiles but cannot guarantee 100% authenticity. We always encourage prospective clients to do their own due
+            diligence. We have put together a number of articles in our client guide, to help ensure that clients have the
+            best possible experience on Tryst.
+          </p>
+        ),
+        cta: { label: 'How do I become verified?', href: 'https://help.tryst.link/en-gb/18/74', external: true },
+      },
+      {
+        q: 'How does Tryst give back to the community?',
+        body: (
+          <p>
+            Assembly Four has ties to both the sex industry and the tech world which has allowed for the creation of a unique
+            product that cares for workers in much more explicit ways than other advertising platforms. In the vast majority of
+            cases, sex workers' interests are not being put first by these other platforms. Workers are exploited and put in
+            harm's way by platforms that do not have the entrenched security and value system that Tryst.link has built. We
+            try our best to give back where we can by supporting organisations based in harm reduction, sex work, and
+            education. Since the beginning of 2020, and despite COVID-19, we have been able to help financially and
+            technically support{' '}
+            <a href="https://assemblyfour.com/community-support" target="_blank" rel="noreferrer">over 20 organisations</a>.
+          </p>
+        ),
+      },
+      {
+        q: 'Can I see your site policies?',
+        body: (
+          <>
+            <p>Sure! The list below links you to each of the policies you need to agree to when using Tryst.link.</p>
+            <ul>
+              <li><a href="/privacy">Privacy Policy</a></li>
+              <li><a href="/terms">Terms and Conditions</a></li>
+              <li><a href="/advertising-policy">Advertising Policy</a></li>
+              <li><a href="/code-of-conduct">Code of Conduct</a></li>
+            </ul>
+          </>
+        ),
+      },
+      {
+        q: 'I messaged you on socials and no one has replied!',
+        body: (
+          <p>
+            We do not monitor our DMs on socials as we are still a small team who prefer to manage all support tickets via the
+            one channel. The support team are available Monday–Friday 10am–6pm AEST via our support centre and should reply
+            within 3 business days.
+          </p>
+        ),
+        cta: { label: 'Ask for help', href: 'https://app.tryst.link/support/new', external: true },
+      },
+    ],
+  },
+  {
+    title: 'Profile',
+    cards: [
+      {
+        q: "I've just signed up, how long will it take for my profile to be online?",
+        body: <p>We aim to review profile and photo submissions within 3 business days.</p>,
+        cta: { label: 'How long will it take for my profile to be online?', href: 'https://help.tryst.link/en-gb/23/103', external: true },
+      },
+      {
+        q: "I can't find my profile?!",
+        body: (
+          <>
+            <p>
+              If your profile has been approved and you have received an email from us, congratulations! Your profile is now
+              live on Tryst. If you can't find your profile while scrolling through Tryst, here are a few things to check.
+            </p>
+            <ul>
+              <li>Your profile meets the <a href="https://help.tryst.link/en-gb/23/102" target="_blank" rel="noreferrer">minimum requirements</a>, including at least 3 approved photos.</li>
+              <li>You are searching in the correct location. You will only appear in your home location and in locations you are travelling to if it is within 30 days of an active tour.</li>
+              <li>Your "caters to" is filled out with the correct genders. You won't show up in search results at all if you haven't filled out this section of your profile.</li>
+            </ul>
+            <p>If you still can't find your profile, please send us an email via the support field on your dashboard and we can have a closer look.</p>
+          </>
+        ),
+        cta: { label: "I can't find my profile", href: 'https://help.tryst.link/en-gb/23/104', external: true },
+      },
+      {
+        q: "My profile hasn't been approved or verified. Help!",
+        body: (
+          <>
+            <p>
+              We review each profile manually. All review is done by a team which includes current and former sex workers. You
+              can help us approve your profile more quickly by checking your dashboard to make sure you have provided
+              everything we need. Keep an eye on your email inbox (and check your spam and other folders just in case) — we'll
+              be in touch if there are any issues with your profile.
+            </p>
+            <p>
+              Please also make sure you have met the minimum requirements before submitting your profile. Your profile will
+              not be approved without about text or at least 3 photos which meet our{' '}
+              <a href="https://help.tryst.link/en-gb/24/93" target="_blank" rel="noreferrer">photo guidelines</a>.
+            </p>
+          </>
+        ),
+        cta: { label: "My profile hasn't been approved or verified. Help!", href: 'https://help.tryst.link/en-gb/18/75', external: true },
+      },
+      {
+        q: "I don't want my profile on Tryst anymore. Is there a way to delete it?",
+        body: (
+          <p>
+            You can hide your profile from the dashboard at any time for temporary removal. If you no longer want to have a
+            Tryst profile at all, you can close your account.
+          </p>
+        ),
+        cta: { label: 'How do I remove my profile from Tryst?', href: 'https://help.tryst.link/en-gb/23/105', external: true },
+      },
+      {
+        q: 'How do I increase my exposure on Tryst?',
+        body: (
+          <p>
+            Tryst works a little differently to most other ad platforms in that you don't have to fight for the top spot on
+            the homepage to get exposure, nor do you have to pay for expensive bumps. If you'd like to know how to increase
+            your exposure please check out a few of our blog articles where we talk about all things Tryst or check out this
+            article on our support centre.
+          </p>
+        ),
+        cta: { label: 'Increase my exposure on Tryst', href: 'https://help.tryst.link/en-gb/21/82', external: true },
+      },
+    ],
+  },
+  {
+    title: 'Photos & Media',
+    cards: [
+      {
+        q: "Can I use photos which aren't of me but look like me?",
+        body: (
+          <p>No. All photos uploaded to your profile on Tryst absolutely must be of you and you must have the rights to use those images.</p>
+        ),
+        cta: { label: 'Tryst Photo Guidelines', href: 'https://help.tryst.link/en-gb/24/93', external: true },
+      },
+      {
+        q: 'Do you have photo requirements?',
+        body: (
+          <>
+            <p>Yes. Whilst your images don't need to be professionally taken, they do need to be of high quality.</p>
+            <p>Please ensure your photos are:</p>
+            <ul>
+              <li>High resolution, and not blurry or difficult to make out.</li>
+              <li>Have no watermarks, including watermarks by the photographer trying to advertise their business.</li>
+              <li>Have no contact or other text on them. There is space for this on your profile.</li>
+            </ul>
+          </>
+        ),
+        cta: { label: 'Tryst Photo Guidelines', href: 'https://help.tryst.link/en-gb/24/93', external: true },
+      },
+    ],
+  },
+  {
+    title: 'Payments',
+    cards: [
+      {
+        q: 'How do I know when my trial is up and how do I pay?',
+        body: (
+          <p>
+            We will send you an email when your free trial is about to run out. From there you can choose to stay on lite
+            (free) or upgrade to one of <a href="/memberships">our other plans</a> with access to more features and exposure.
+          </p>
+        ),
+        cta: { label: 'Manage your plan', href: 'https://help.tryst.link/en-gb/22/86', external: true },
+      },
+      {
+        q: 'What payment types do you accept?',
+        body: <p>We support a wide range of credit and debit card providers from around the world as well as Bitcoin.</p>,
+        cta: { label: 'More information about payment methods', href: 'https://help.tryst.link/en-gb/22/87', external: true },
+      },
+    ],
+  },
+]
+
+function FaqPage({ go }: { go: (path: string) => void }) {
+  const nav = (path: string) => (e: ReactMouseEvent) => {
+    e.preventDefault()
+    go(path)
+  }
+  return (
+    <section className="trystfaq">
+      <div className="trystfaq__hero">
+        <div className="trystfaq__container">
+          <div className="trystfaq__hero-row">
+            <h1>Frequently Asked Questions</h1>
+          </div>
+        </div>
+      </div>
+
+      {FAQ_SECTIONS.map((section, i) => (
+        <div key={section.title} className={`trystfaq__band${i % 2 === 1 ? ' trystfaq__band--tint' : ''}`}>
+          <div className="trystfaq__container">
+            <h2 className="trystfaq__section-title">{section.title}</h2>
+            <div className="trystfaq__grid">
+              {section.cards.map(card => (
+                <article key={card.q} className="trystfaq__card">
+                  <h3>{card.q}</h3>
+                  <div className="trystfaq__body">{card.body}</div>
+                  {card.cta && (
+                    <p className="trystfaq__cta">
+                      {card.cta.external ? (
+                        <a href={card.cta.href} target="_blank" rel="noreferrer">{card.cta.label}</a>
+                      ) : (
+                        <a href={card.cta.href} onClick={nav(card.cta.href)}>{card.cta.label}</a>
+                      )}
+                    </p>
+                  )}
+                </article>
+              ))}
             </div>
-          ))}
-          <div className="faq__playlist">
-            <button type="button" className="btn-dark" onClick={() => onNotice('Demo: would open the series playlist.')}>
-              Check out the playlist of the whole series
-            </button>
           </div>
         </div>
+      ))}
 
-      </section>
-
-      <section className="band">
-        <div className="artwork artwork--faq">
-          <div className="artwork__media" aria-hidden="true" />
-          <p className="artwork__credit">
-            Artwork by <L>Exotic Cancer</L>
+      <div className="trystfaq__band trystfaq__band--still">
+        <div className="trystfaq__container">
+          <h2 className="trystfaq__section-title">Still got a question?</h2>
+          <p className="trystfaq__still-text">
+            We've popped together an extensive support centre to answer all your Tryst.link related questions. We also have a
+            dedicated local support team who can help you out via the ask for help button in the knowledge base.
           </p>
+          <div className="trystfaq__buttons">
+            <a className="trystfaq__btn" href="https://help.tryst.link" target="_blank" rel="noreferrer">Tryst Support Centre</a>
+            <a className="trystfaq__btn" href="https://app.tryst.link/support/new" target="_blank" rel="noreferrer">Ask for help</a>
+          </div>
+        </div>
+      </div>
+
+      <div className="trystfaq__artwork">
+        <div className="trystfaq__artwork-image" aria-hidden="true" />
+        <p className="trystfaq__artwork-credit">
+          Artwork by <a href="https://www.exoticcancer.com" target="_blank" rel="noreferrer">Exotic Cancer</a>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Knowledge Base (/en-gb)                                             */
+/* ------------------------------------------------------------------ */
+const KB_SECTIONS = [
+  { title: 'Providers', href: '/en-gb/12-providers', icon: '' /* user */ },
+  { title: 'Clients', href: '/en-gb/13-clients', icon: '' /* users */ },
+  { title: 'FAQ', href: '/en-gb/14-faq', icon: '' /* question-circle */ },
+  { title: 'Account Security', href: '/en-gb/25-account-security', icon: '' /* lock */ },
+]
+
+function KbPage({ go }: { go: (path: string) => void }) {
+  const nav = (path: string) => (e: ReactMouseEvent) => {
+    e.preventDefault()
+    go(path)
+  }
+  const [langOpen, setLangOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  return (
+    <div className="kb">
+      <header className="kb__header">
+        <div className="kb__container">
+          <span className="kb__logo">
+            <a href="/en-gb" onClick={nav('/en-gb')}>
+              <img
+                src="https://discovery.tryst.a4cdn.org/packs/static/images/logo-dark-8e6535aacea5e45e9daa.svg"
+                alt="Tryst.link"
+              />
+            </a>
+          </span>
+          <nav className="kb__menu">
+            <a className="kb__menu-item" href="/" onClick={nav('/')}>Back to Tryst.link</a>
+            <a className="kb__menu-item" href="/en-gb" onClick={nav('/en-gb')}>Support Centre Home</a>
+            <a className="kb__menu-item" href="https://app.tryst.link/support/new" target="_blank" rel="noreferrer">Ask for help</a>
+          </nav>
+        </div>
+        <div className="kb__container">
+          <div className="kb__search">
+            <div className="kb__search-field">
+              <svg className="kb__search-icon" viewBox="0 0 20 20" aria-hidden="true">
+                <path fill="currentColor" d="M8.5 3a5.5 5.5 0 0 1 4.383 8.823l4.147 4.147-1.06 1.06-4.147-4.147A5.5 5.5 0 1 1 8.5 3Zm0 1.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
+              </svg>
+              <input
+                type="search"
+                className="kb__search-input"
+                value={query}
+                onChange={e => setQuery(e.target.value)}
+                placeholder="How can we help you? Search for an answer or a topic…"
+              />
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <main className="kb__main">
+        <div className="kb__container">
+          <ul className="kb__sections">
+            {KB_SECTIONS.map(s => (
+              <li key={s.href} className="kb__section">
+                <a href={s.href} onClick={nav(s.href)}>
+                  <span className="kb__section-inner">
+                    <i className="kb__section-icon" aria-hidden="true">{s.icon}</i>
+                    <span className="kb__section-title">{s.title}</span>
+                  </span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </main>
+
+      <footer className="kb__footer">
+        <div className="kb__container">
+          <div className="kb__footer-menu">
+            <div className="kb__copyright">© Assembly Four</div>
+            <nav className="kb__menu">
+              <a className="kb__menu-item" href="/" onClick={nav('/')}>Tryst.link</a>
+              <a className="kb__menu-item" href="/en-gb" onClick={nav('/en-gb')}>Support Centre</a>
+              <a className="kb__menu-item" href="https://app.tryst.link/support/new" target="_blank" rel="noreferrer">Ask for help</a>
+            </nav>
+            <div className="kb__lang">
+              <button
+                type="button"
+                className="kb__lang-btn"
+                aria-expanded={langOpen}
+                onClick={() => setLangOpen(v => !v)}
+              >
+                English (United Kingdom)
+                <svg className="kb__lang-caret" viewBox="0 0 10 6" aria-hidden="true">
+                  <path fill="currentColor" d="M0 0l5 6 5-6z" />
+                </svg>
+              </button>
+              {langOpen && (
+                <ul className="kb__lang-menu" role="menu">
+                  <li className="kb__lang-item kb__lang-item--selected">
+                    <a href="/en-gb" onClick={nav('/en-gb')}>
+                      <span className="kb__lang-check" aria-hidden="true">✓</span>
+                      English (United Kingdom)
+                    </a>
+                  </li>
+                </ul>
+              )}
+            </div>
+          </div>
+        </div>
+      </footer>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Finding Tryst.link Online (/social)                                 */
+/* ------------------------------------------------------------------ */
+type SocialGroup = {
+  label: string
+  brand: 'x' | 'bluesky' | 'campsite' | 'mastodon' | 'reddit'
+  hideLabel?: boolean
+  icon: ReactNode
+  accounts: { label: string; href: string }[]
+}
+
+const SOCIAL_GROUPS: SocialGroup[] = [
+  {
+    label: 'X',
+    brand: 'x',
+    hideLabel: true,
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+        <path fill="currentColor" d="M389.2 48h70.6L305.6 224.2 487 464H345L233.7 318.6 106.5 464H35.8L200.7 275.5 26.8 48H172.4L272.9 180.9 389.2 48zM364.4 421.8h39.1L151.1 88h-42L364.4 421.8z" />
+      </svg>
+    ),
+    accounts: [
+      { label: '@wearetryst', href: 'https://x.com/wearetryst' },
+      { label: '@trystlink', href: 'https://x.com/trystlink' },
+    ],
+  },
+  {
+    label: 'Bluesky',
+    brand: 'bluesky',
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+        <path fill="currentColor" d="M111.8 62.2C170.2 105.9 233 194.7 256 242.4c23-47.6 85.8-136.4 144.2-180.2c42.1-31.6 110.3-56 110.3 21.8c0 15.5-8.9 130.5-14.1 149.2C478.2 298 412 314.6 353.1 304.5c102.9 17.5 129.1 75.5 72.5 133.5c-107.4 110.2-154.3-27.6-166.3-62.9c-1.7-4.9-2.6-7.8-3.3-7.8s-1.6 3-3.3 7.8c-12 35.3-59 173.1-166.3 62.9c-56.5-58-30.4-116 72.5-133.5C100 314.6 33.8 298 15.7 233.1C10.4 214.4 1.5 99.4 1.5 83.9c0-77.8 68.2-53.4 110.3-21.8z" />
+      </svg>
+    ),
+    accounts: [{ label: 'tryst.link', href: 'https://bsky.app/profile/tryst.link' }],
+  },
+  {
+    label: 'Campsite',
+    brand: 'campsite',
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 576 512" aria-hidden="true">
+        <path fill="currentColor" d="M377 52c11-13.8 8.8-33.9-5-45s-33.9-8.8-45 5L288 60.8 249 12c-11-13.8-31.2-16-45-5s-16 31.2-5 45l48 60L12.3 405.4C4.3 415.4 0 427.7 0 440.4L0 464c0 26.5 21.5 48 48 48l240 0 240 0c26.5 0 48-21.5 48-48l0-23.6c0-12.7-4.3-25.1-12.3-35L329 112l48-60zM288 448l-119.5 0L288 291.7 407.5 448 288 448z" />
+      </svg>
+    ),
+    accounts: [{ label: 'trystlink', href: 'https://campsite.bio/trystlink' }],
+  },
+  {
+    label: 'Mastodon',
+    brand: 'mastodon',
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512" aria-hidden="true">
+        <path fill="currentColor" d="M433 179.11c0-97.2-63.71-125.7-63.71-125.7-62.52-28.7-228.56-28.4-290.48 0 0 0-63.72 28.5-63.72 125.7 0 115.7-6.6 259.4 105.63 289.1 40.51 10.7 75.32 13 103.33 11.4 50.81-2.8 79.32-18.1 79.32-18.1l-1.7-36.9s-36.31 11.4-77.12 10.1c-40.41-1.4-83-4.4-89.63-54a102.54 102.54 0 0 1-.9-13.9c85.63 20.9 158.65 9.1 178.75 6.7 56.12-6.7 105-41.3 111.23-72.9 9.8-49.8 9-121.5 9-121.5zm-75.12 125.2h-46.63v-114.2c0-49.7-64-51.6-64 6.9v62.5h-46.33V197c0-58.5-64-56.6-64-6.9v114.2H90.19c0-122.1-5.2-147.9 18.41-175 25.9-28.9 79.82-30.8 103.83 6.1l11.6 19.5 11.6-19.5c24.11-37.1 78.12-34.8 103.83-6.1 23.71 27.3 18.4 53 18.4 175z" />
+      </svg>
+    ),
+    accounts: [{ label: '@trystlink', href: 'https://mastodon.social/@trystlink' }],
+  },
+  {
+    label: 'Reddit',
+    brand: 'reddit',
+    icon: (
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+        <path fill="currentColor" d="M0 256C0 114.6 114.6 0 256 0S512 114.6 512 256s-114.6 256-256 256L37.1 512c-13.7 0-20.5-16.5-10.9-26.2L75 437C28.7 390.7 0 326.7 0 256zM349.6 153.6c23.6 0 42.7-19.1 42.7-42.7s-19.1-42.7-42.7-42.7c-20.6 0-37.8 14.6-41.8 34c-34.5 3.7-61.4 33-61.4 68.4v.2c-37.5 1.6-71.8 12.3-99 29.1c-10.1-7.8-22.8-12.5-36.5-12.5c-33 0-59.8 26.8-59.8 59.8c0 24 14.1 44.6 34.4 54.1c2 69.4 77.6 125.2 170.6 125.2s168.7-55.9 170.6-125.3c20.2-9.6 34.1-30.2 34.1-54c0-33-26.8-59.8-59.8-59.8c-13.7 0-26.3 4.6-36.4 12.4c-27.4-17-62.1-27.7-100-29.1v-.2c0-25.4 18.9-46.5 43.4-49.9c4.4 18.8 21.3 32.8 41.5 32.8zM177.1 246.9c16.7 0 29.5 17.6 28.5 39.3s-13.5 29.6-30.3 29.6s-31.4-8.8-30.4-30.5s15.4-38.3 32.1-38.3zm190.1 38.3c1 21.7-13.7 30.5-30.4 30.5s-29.3-7.9-30.3-29.6c-1-21.7 11.8-39.3 28.5-39.3s31.2 16.6 32.1 38.3zm-48.1 56.7c-10.3 24.6-34.6 41.9-63 41.9s-52.7-17.3-63-41.9c-1.2-2.9 .8-6.2 3.9-6.5c18.4-1.9 38.3-2.9 59.1-2.9s40.7 1 59.1 2.9c3.1 .3 5.1 3.6 3.9 6.5z" />
+      </svg>
+    ),
+    accounts: [
+      { label: 'Tryst_Support', href: 'https://www.reddit.com/user/Tryst_Support' },
+      { label: 'TrystMaya', href: 'https://www.reddit.com/user/TrystMaya' },
+      { label: 'ChrisAtTryst', href: 'https://www.reddit.com/user/ChrisAtTryst' },
+    ],
+  },
+]
+
+function SocialPage() {
+  return (
+    <section className="trystfaq">
+      <div className="trystfaq__hero">
+        <div className="trystfaq__container">
+          <div className="trystfaq__hero-row">
+            <h1>Finding Tryst.link Online</h1>
+          </div>
+        </div>
+      </div>
+
+      <div className="trystfaq__band">
+        <div className="trystfaq__container">
+          <div className="trystfaq__social-intro">
+            <h2>Finding Tryst.link on Social Media</h2>
+            <p>You can find Tryst.link on some popular social media platforms. All of the accounts we use are listed below. If a profile isn't listed here, it isn't an official Tryst.link account.</p>
+            <p>You can find our status page at <a href="https://tryststatus.link" target="_blank" rel="noreferrer">tryststatus.link</a> with updates directly from our teams.</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="trystfaq__band trystfaq__band--tint">
+        <div className="trystfaq__container">
+          <div className="trystfaq__social-row">
+            {SOCIAL_GROUPS.slice(0, 2).map(group => (
+              <div key={group.label} className="trystfaq__social-cell">
+                <h2 className="trystfaq__social-title">
+                  <span className="trystfaq__social-icon">{group.icon}</span>
+                  {group.hideLabel ? (
+                    <span className="visually-hidden">{group.label}</span>
+                  ) : (
+                    <span>{group.label}</span>
+                  )}
+                </h2>
+                <ul className="trystfaq__social-list">
+                  {group.accounts.map(a => (
+                    <li key={a.href}>
+                      <a
+                        className={`trystfaq__social-btn trystfaq__social-btn--${group.brand}`}
+                        href={a.href}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {a.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+          <div className="trystfaq__social-row trystfaq__social-row--three">
+            {SOCIAL_GROUPS.slice(2).map(group => (
+              <div key={group.label} className="trystfaq__social-cell">
+                <h2 className="trystfaq__social-title">
+                  <span className="trystfaq__social-icon">{group.icon}</span>
+                  <span>{group.label}</span>
+                </h2>
+                <ul className="trystfaq__social-list">
+                  {group.accounts.map(a => (
+                    <li key={a.href}>
+                      <a
+                        className={`trystfaq__social-btn trystfaq__social-btn--${group.brand}`}
+                        href={a.href}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        {a.label}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="trystfaq__band">
+        <div className="trystfaq__container">
+          <div className="trystfaq__social-help">
+            <div>
+              <h2>Need help with an issue?</h2>
+              <p>While we love hearing from you on social media platforms, we can't offer effective support there. Please check out our Support Centre or reach out to us for assistance and we'd be happy to help!</p>
+              <p className="trystfaq__social-help-cta">
+                <a className="trystfaq__btn" href="https://help.tryst.link" target="_blank" rel="noreferrer">Support Centre</a>
+                <a className="trystfaq__btn trystfaq__btn--outline" href="https://app.tryst.link/support/new" target="_blank" rel="noreferrer">Ask for help</a>
+              </p>
+            </div>
+            <div>
+              <h2>Ensuring your safety online</h2>
+              <p>We will never ask you for your password in any location and will never ask for verification or billing information via our social media channels. Never share your password with anyone.</p>
+              <p className="trystfaq__social-help-cta">
+                <a className="trystfaq__btn" href="https://help.tryst.link/en-gb/25" target="_blank" rel="noreferrer">Security tips on our Support Centre</a>
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="trystfaq__band trystfaq__band--tint">
+        <div className="trystfaq__container">
+          <div className="trystfaq__social-intro trystfaq__social-intro--center">
+            <h2>Found an account impersonating Tryst.link?</h2>
+            <p>If you've come across an account impersonating Tryst.link, please let us know so we can try and ensure it isn't used nefariously. If the account isn't listed on this page then it isn't Tryst.link.</p>
+            <p className="trystfaq__social-help-cta trystfaq__social-help-cta--center">
+              <a className="trystfaq__btn" href="https://app.tryst.link/support/new" target="_blank" rel="noreferrer">Report a fake account</a>
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="trystfaq__artwork">
+        <div className="trystfaq__artwork-image" aria-hidden="true" />
+        <p className="trystfaq__artwork-credit">
+          Artwork by <a href="https://www.exoticcancer.com" target="_blank" rel="noreferrer">Exotic Cancer</a>
+        </p>
+      </div>
+    </section>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* Legal pages (/terms, /privacy, /advertising-policy, ...)            */
+/* ------------------------------------------------------------------ */
+type LegalPageDef = { title: string; bodyHtml: string; updated?: string }
+
+const LEGAL_PAGES: Record<string, LegalPageDef> = {
+  terms: {
+    title: 'Terms',
+    updated: '2026-07-31',
+    bodyHtml: `
+<h2><abbr title="Too long; didn't read">TL;DR</abbr> – Overview of these Terms</h2>
+<p>Below is a short overview of our Terms of Service. We encourage you to read our full terms carefully and nothing in this summary replaces, changes or takes precedence our over full Terms of Service.</p>
+<ul>
+  <li>You must be 18 (or the age majority in your jurisdiction) and using Tryst.link of your own free will</li>
+  <li>Tryst.link is an advertising platform only – we are not responsible for bookings, payments or services between users</li>
+  <li>Memberships and features are purchased using Tryst Love Credit (TLC)</li>
+  <li>Your purchase of TLC is generally non-refundable except where the law requires otherwise</li>
+  <li>You are responsible for your own content and conduct and must comply with all Tryst policies</li>
+  <li>You own your own content</li>
+  <li>We may suspend or terminate your account in certain circumstances, and you may close your account at any time</li>
+  <li>Our liability to you is limited, and you agree to indemnify us for your breach of these Terms, your content, or your unlawful conduct</li>
+  <li>These Terms are governed by the laws of Victoria, Australia</li>
+</ul>
+
+<h2 class="legal__h2" id="section-1">1. Who are we and what do we do?</h2>
+<p>Hello! We're jumping with joy to see you have decided to use our Tryst.link services and products (which we will refer to as the "Services", "Tryst.link", "the Site" or the "Platform").</p>
+<p>Tryst.link is designed, developed and delivered as an Assembly Four Pty Ltd (<abbr title="Australian Business Number">ABN</abbr>: 42 625 731 008) project based out of Melbourne, Australia. We are a collective of sex workers and technologists dedicated to empowering the communities we serve. We build technological solutions <em>for</em> sex workers – in collaboration <em>with</em> them.</p>
+
+<h2 class="legal__h2" id="section-2">2. About these Terms of Service and our Platform</h2>
+<p>The Terms of Service (which we will refer to as the "Terms") set out the rules that will govern our business relationship with you and your access to and use of Tryst.link and our Services. Please read these Terms carefully as they form a legally binding contract between you ("you", "the user", "user") and Assembly Four Pty Ltd (<abbr title="Australian Business Number">ABN</abbr>: 42 625 731 008) (referred to as "Assembly Four", "us", "our", "ours").</p>
+<p>The Platform and suite to be accessed via its website <a href="/">Tryst.link</a>. You can view Tryst.link without an account, but to access certain features you must create an account with a display name, username, and password, be verified, and create a profile. Any information you provide us is governed by our <a href="/privacy">Privacy Policy</a>.</p>
+<p>As a user you are able to engage in the following activities which include but are not limited to:</p>
+<ul>
+  <li>creating an account and profile;</li>
+  <li>uploading content;</li>
+  <li>creating blogs or testimonials;</li>
+  <li>purchasing Tryst Love Credit ("TLC"); and</li>
+  <li>activating different levels of memberships by using Tryst Love Credit.</li>
+</ul>
+<p>By using Tryst.link, you are agreeing to comply with our:</p>
+<ul>
+  <li><a href="/terms">Terms of Service</a> – these are the terms and conditions set out in this document;</li>
+  <li><a href="/advertising-policy">Advertising Policy</a> – this policy sets out the rules that you must follow when creating and maintaining a profile to list and advertise your services on the Platform;</li>
+  <li><a href="/code-of-conduct">Code of Conduct</a> – this code sets out the standards of behaviour that all users of Tryst.link must comply with; and</li>
+  <li><a href="/privacy">Privacy Policy</a> – this policy provides information about how we handle your personal information.</li>
+</ul>
+
+<h2 class="legal__h2" id="section-3">3. How do I reach you?</h2>
+<p>You can send us postal mail that is monitored to the following address:</p>
+<address class="legal__address">Assembly Four<br/>Suite 37, 135 Cardigan St<br/>Carlton, VIC 3053<br/>Australia</address>
+<p>If you have any issues, questions or concerns with our <a href="/terms">Terms of Service</a>, <a href="/advertising-policy">Advertising Policy</a>, <a href="/code-of-conduct">Code of Conduct</a>, or <a href="/privacy">Privacy Policy</a> please contact us through legal@tryst.link.</p>
+<p>Please be advised that any explanation we provide <em>cannot be considered legal advice.</em></p>
+
+<h2 class="legal__h2" id="section-4">4. Who can use the Service?</h2>
+<p>No one under eighteen (18) years old is allowed to create an account or use the Platform. In places where the age of majority is not eighteen (18) years old, you must be over the age of twenty-one (21) years in order to create an account or use the Platform.</p>
+<p>By using the Platform, you confirm that:</p>
+<ul>
+  <li>you are eighteen (18) years of age or older;</li>
+  <li>you are over the age of majority in your country of legal residence;</li>
+  <li>you are using the Platform of your own free will; and</li>
+  <li>you will comply with these Terms, our policies and all applicable local, state, federal and international laws, rules, and regulations in the jurisdiction in which you are located or provide services. This includes, without limitation, local laws which regulate the provision of sex work services in your location.</li>
+</ul>
+
+<h2 class="legal__h2" id="section-5">5. Role of the Platform</h2>
+<p>Tryst.link is an advertising Platform only. We provide a platform where users may publish and view advertisements. We are not a party to, take no part in, and are not responsible for the outcome of, any arrangement, communication, transaction, or service that may result from the advertisements published on the Platform.</p>
+<p>In particular, and without limiting the generality of the above, you acknowledge and agree that:</p>
+<ul>
+  <li><strong>no booking service.</strong> We do not arrange, schedule, confirm, broker, facilitate, negotiate, or otherwise participate in the booking of any service, meeting, or appointment between users, between users and advertisers, or between users and any third party as a result of any advertisement on the Platform. Any such arrangements are made directly and exclusively between the parties involved;</li>
+  <li><strong>no payment processing for advertised services.</strong> We do not collect, receive, hold, transmit, escrow, refund, disburse, or otherwise process any payment, fee, deposit, gratuity, or other consideration in connection with any service, meeting, or appointment that may result from any advertisement on the Platform. All such payments are made directly between the parties involved, through means determined solely by them, and Tryst.link has no involvement in or visibility over those payments. The only payments processed by us are those made directly to Tryst.link for Tryst Love Credits and memberships, as described in Sections 6 and 9 below;</li>
+  <li><strong>no agency, employment, or partnership.</strong> No advertiser or other user is an employee, agent, contractor, partner, joint venturer, or representative of Assembly Four. Nothing on the Platform should be interpreted as an offer, recommendation, endorsement, or guarantee by us of any user, advertisement, or service;</li>
+  <li><strong>no responsibility for user content.</strong> As set out in Section 7, we are not responsible for the accuracy, completeness, legality, or appropriateness of any advertisement or other content posted by users on the Platform. We do not verify or endorse the accuracy of any advertisement and make no representation that any advertised service will be provided as described or at all. Users should conduct their own enquiries and exercise their own judgment before engaging with any other user; and</li>
+  <li><strong>no responsibility for outcomes.</strong> As set out in Section 7, you are solely responsible for your interactions with other users, including any communications, arrangements, payments, and services that occur on or off the Platform. Assembly Four accepts no responsibility or liability, direct or indirect, for the conduct, performance, non-performance, quality, legality, safety, or outcome of any service, meeting, arrangement, or payment that may result from your use of the Platform.</li>
+</ul>
+
+<h2 class="legal__h2" id="section-6">6. Membership services</h2>
+<p>To advertise your services and post content on the Site as a provider you must sign up for a membership and create a profile.</p>
+<p>The Platform has paid memberships at various price points which unlocks access to different feature sets which can be redeemed with Tryst Love Credits. There is also a Lite (Free) option, which allows users to maintain a listing on Tryst.link for free.</p>
+<p>Information about our different membership options, membership entitlements and inclusions and associated pricing is available on <a href="/memberships">our memberships page</a>. Information about how you can manage your membership is available on <a href="/en-gb">our payments support page</a>. Please read the membership entitlements carefully for your selected level so you are aware of the services available to you on your membership. We will not reimburse you for incorrect membership choices.</p>
+<p>Except to the extent required by applicable law (including the Australian Consumer Law), we are not obligated to reimburse credit due to Platform outages, however we may choose to do so at our own discretion.</p>
+<p>Clients may also create an account on the Platform. This is free to do and allows you to communicate with providers using the Tryst.link messaging system. However, you do not need to create a profile to access and use the Platform, or to procure advertised services.</p>
+
+<h2 class="legal__h2" id="section-7">7. User conduct</h2>
+<p>You acknowledge and agree that you, and not Assembly Four nor the Site, are entirely responsible for ensuring all content and communications posted or exchanged through the Platform adhere to the Site policies and applicable laws.</p>
+<p>While we take steps to moderate profile content uploaded to our Site we do not control submitted user content and as such, do not guarantee its accuracy, integrity or quality. You understand that by using the Platform you may be exposed to content that is intended for an adult audience.</p>
+<p>To report a suspected breach of these Terms please use the built-in reporting feature, with supporting evidence.</p>
+<p>You are solely responsible for any content or information you post on the Site. You are also responsible for your interactions, including any communications made through the Site. We reserve the right, but have no obligation, to review disputes between you and other users.</p>
+<p>You agree that you will access and use the Platform and engage with other users on the Site in accordance with these Terms, the Advertising Policy and our Code of Conduct.</p>
+<p>If you use the Platform in a manner that violates these Terms or any of our policies in any way, we may, at our sole discretion, but are not required to, suspend or terminate your account, disable or limit your access to the Site and/or take any other steps that we deem appropriate to address the situation.</p>
+
+<h2 class="legal__h2" id="section-8">8. Safety</h2>
+<p>We work hard to ensure our Platform is a safe place for all users. By using our Services, you agree that:</p>
+<ul>
+  <li>you will not use the Platform for any purpose that is illegal or prohibited in these Terms or the <a href="/code-of-conduct">Code of Conduct</a>;</li>
+  <li>you will not advertise the Services to any person under 18 and the age of majority in your country;</li>
+  <li>you will not create multiple accounts, except as permitted in our <a href="/advertising-policy">Advertising Policy</a>;</li>
+  <li>you will not use any robot, spider, crawler, scraper, or other automated means to interface with or access the Platform or extract other users' information;</li>
+  <li>you will not upload viruses or other malicious code or otherwise compromise the security of the Platform;</li>
+  <li>you will not post or transmit any communication designed to or intended to obtain password, account, or private information from any Tryst.link user;</li>
+  <li>you will not use or develop any third-party application that interacts with other users' content or the Platform without our written consent;</li>
+  <li>you will not use the Platform in a way that could interfere with, disrupt, negatively affect, or inhibit other users from fully enjoying the Services, or that could damage, disable, overburden, or impair the functioning of the Platform;</li>
+  <li>you will not submit or transmit any content that is forbidden in these Terms, our policies (including our <a href="/code-of-conduct">Code of Conduct</a> and <a href="/advertising-policy">Advertising Policy</a>) or that is libellous, defamatory, graphic violence, threats, obscene, abusive, offensive, hate speech, incitements of violence, profane, or that infringes on any copyright or other rights of any other person;</li>
+  <li>you will not post or transmit any communication promoting underage, non-consensual, or other illegal sexual themes, whether simulated or real;</li>
+  <li>you will not post or transmit any communication promoting the sexual exploitation of minor(s);</li>
+  <li>you will not post or transmit any communication promoting the sexual exploitation of any individual(s);</li>
+  <li>you will not sell, assign, or otherwise transfer your account or let another person access or use your account;</li>
+  <li>you will not attempt to circumvent any content-filtering techniques we employ, or attempt to access areas or features of the Platform that you are not authorised to access;</li>
+  <li>you will not probe, scan, or test the vulnerability of our Platform or any system or network; and</li>
+  <li>you will not encourage or promote any activity that violates these Terms or any of our policies (including our <a href="/code-of-conduct">Code of Conduct</a> and our <a href="/advertising-policy">Advertising Policy</a>).</li>
+</ul>
+
+<h2 class="legal__h2" id="section-9">9. Tryst Love Credits - billing and payments</h2>
+<p>Tryst.link memberships are paid for with Tryst Love Credit. To activate a paid subscription, you can purchase TLCs through supported purchase methods. Information about these methods is available <a href="/en-gb">here</a>.</p>
+<p>You are permitted to purchase up to 500 TLC per day. This is then used to pay for your chosen membership. For information about how to purchase TLC please see <a href="/en-gb">managing your membership</a>.</p>
+<p>With respect to TLCs:</p>
+<ul>
+  <li>a single Tryst Love Credit is equivalent to 1 Euro;</li>
+  <li>except to the extent required by applicable law (including the Australian Consumer Law) and as set out in these Terms, all sales are final and TLC is non-refundable for a change of mind;</li>
+  <li>reasonable transaction fee(s) may apply; and</li>
+  <li>we are not responsible for any transaction fees incurred.</li>
+</ul>
+<p>We may, from time to time and in our discretion, gift Tryst Love Credit to you including as part of campaigns we run. Tryst Love Credit which is gifted to you by us, and not purchased, will expire 12 months from the date of issue or as otherwise indicated. TLC which you purchase does not have an expiry date.</p>
+
+<h2 class="legal__h2" id="section-10">10. Refund policy</h2>
+<p>Except to the extent required by applicable law (including the Australian Consumer Law) and as expressly set out in these Terms, we do not offer refunds or reimburse Tryst Love Credit, including for change of mind refunds.</p>
+<p>However, in certain circumstances we may choose to provide you with a refund (at our sole discretion) or be required to do so under applicable laws.</p>
+<p>In the case you are offered a refund, the refund will be applied to the original purchase method, if supported. Where this method isn't supported, you will be required to provide us with alternative payment details for a supported method to allow us to process the refund.</p>
+
+<h2 class="legal__h2" id="section-11">11. Chargebacks</h2>
+<p>Chargebacks are issued on behalf of a customer from a Bank or Card Issuer to reverse a charge that is believed to be fraudulent.</p>
+<p>We will be given the opportunity to contest the chargeback and, if required, to provide information on the account and services provided to the Bank and/or Card Issuer. If a chargeback process has been initiated, we may disable the associated profile on the Platform until the chargeback process has been completed.</p>
+<p>Users who have initiated multiple chargebacks may have their accounts terminated.</p>
+<p>Fees incurred during the chargeback process may be forwarded onto the user and may be required to be paid before the account will be reinstated.</p>
+
+<h2 class="legal__h2" id="section-12">12. Service availability</h2>
+<p>Your access and use of the Platform may be interrupted from time to time, including as a result of an equipment malfunction, maintenance, or repair of the Platform, or due to any other reason within, or outside of, our control.</p>
+<p>We reserve the right to:</p>
+<ul>
+  <li>suspend or discontinue the availability of the Platform, any Service we offer, and to remove any content from the Platform; and</li>
+  <li>impose limits on certain features and services or restrict your access to parts of the Site,</li>
+</ul>
+<p>(each a "Change") at any time at our sole discretion without prior notice or liability if:</p>
+<ul>
+  <li>you breach these Terms, our Advertising Policy, our Code of Conduct or any of our other policies;</li>
+  <li>in the event of an emergency or disaster or if a disruption or other business continuity event occurs which impacts our business operations or the provision of the Service; or</li>
+  <li>we consider that the refusal of registration or the closure of your user account is necessary to comply with our obligations at law.</li>
+</ul>
+<p>We may also make a Change for any other reason. If this Change results in a material detrimental impact on your use of the Services, then we will provide you with at least 60 days prior notice to your account's registered email address (<strong>Change Notice Period</strong>). Once we have notified you of the proposed Change you may, within 10 days of receipt of that notice, elect to terminate your membership, close your account and stop using the Service. Where you elect to terminate your membership, this will take effect at the end of the Change Notice Period, unless you would like to terminate and close your account earlier. Where you elect to terminate, we encourage you to use your Tryst Love Credit during the Change Notice Period (noting that to spend your TLC you must have an active membership). If you do not elect to terminate within the 10 day period, you waive your right to terminate under this Section 12.</p>
+<p>The Platform should not be used or relied upon for storage of your content and you are directed to retain your own copies of your data. Please contact support if you wish to download a copy of your content and data.</p>
+
+<h2 class="legal__h2" id="section-13">13. Account security</h2>
+<p><a href="/en-gb">The Platform provides multiple ways for you as the user to keep your account safe and secure</a>.</p>
+<p>Except to the extent required by applicable law (including the Australian Consumer Law) or as otherwise set out in these Terms, we are not obligated to reimburse Tryst Love Credit in any situation, however we may choose to do so at our own discretion and are not obligated to reimburse credit due to account misuse or otherwise due to your fault or error.</p>
+
+<h2 class="legal__h2" id="section-14">14. Privacy</h2>
+<p>Your privacy is important to us. We may ask you to, or you may provide, personal information when you use our Services. How we collect, use and disclose your Personal Information is set out in our <a href="/privacy">Privacy Policy</a>.</p>
+<p>Our <a href="/privacy">Privacy Policy</a> explains our commitment to the protection of your personal information. By providing your personal information to us (including by using the Services), you agree to us collecting, using, and processing your personal information in accordance with our Privacy Policy and these Terms.</p>
+<p>If you become aware of or suspect any misuse or loss of, or unauthorised access to or disclosure of, your personal information in connection with the Services, you must let us know immediately.</p>
+
+<h2 class="legal__h2" id="section-15">15. Intellectual property and Your Content</h2>
+<p>In this Section 15, "Intellectual Property Rights" means any intellectual property rights anywhere in the world, whether or not now existing, including rights in relation to copyright (registered or unregistered), inventions (including patents, innovation patents and utility models), confidential information, technical information and know-how, registered and unregistered designs, registered and unregistered trade marks, circuit layout rights and rights in databases.</p>
+<h3 class="legal__h3">15.1 Ownership of the Services</h3>
+<p>You agree that Assembly Four and/or its related bodies corporate (and/or their respective third-party licensors) own and retain all rights, title and interest (including all Intellectual Property Rights) in the Services.</p>
+<p>We grant you a limited, non-exclusive, revocable licence to access and use the Services in accordance with, and subject to, these Terms, your membership type (where applicable) and all applicable laws.</p>
+<h3 class="legal__h3">15.2 Ownership of Feedback</h3>
+<p>You agree that the Intellectual Property Rights subsisting in any feedback, suggestions and recommendations that you provide to us related to our Services, including in respect of product improvements, new features and functionality suggestions, are owned by and assigned to Assembly Four under any applicable law (including, section 197 of the <em>Copyright Act 1968</em> (Cth)) or in equity.</p>
+<h3 class="legal__h3">15.3 Ownership of Your Content</h3>
+<p>You own all right, title and interest (including Intellectual Property Rights) in and to the data and content you share with us in order to receive the Services, including information and images you upload or post to your profile on the Platform ("Your Content").</p>
+<p>You grant Assembly Four and its related bodies corporate a non-exclusive, worldwide, revocable, royalty free licence to use, disclose, copy, transmit, store, back-up and modify Your Content solely in connection with the provision of the Services to you. This licence includes a right for Assembly Four to permit its subcontractors to exercise any right granted under the licence, solely in connection with the provision of the Services to you.</p>
+<h3 class="legal__h3">15.4 Consents</h3>
+<p>You must ensure that you have obtained any consents as may be necessary or desirable to enable you to disclose Your Content to us so that we may provide the Services in accordance with these Terms.</p>
+
+<h2 class="legal__h2" id="section-16">16. Copyright complaint</h2>
+<p>We respect copyright. It is our policy to promptly respond to any claim that content posted on the Platform infringes copyright or other intellectual property rights ("infringement") of any person.</p>
+<p>We will use reasonable efforts to investigate notices of alleged infringement and will take appropriate actions under applicable intellectual property laws and these Terms where we believe infringement has occurred, including removing or disabling access to the content claimed to be infringing and/or terminating accounts and access to the Platform.</p>
+<p>To notify us of a possible infringement, you must submit your notice in writing to copyright@tryst.link and include a detailed description of the alleged infringement.</p>
+
+<h2 class="legal__h2" id="section-17">17. Legal notices, disputes and complaints</h2>
+<p>Please direct all legal notices or inquiries to legal@tryst.link and please include a detailed description of your request along with any supporting evidence or documentation.</p>
+<p>Similarly, if you have a complaint about the Services, please contact us at by filling out a form on <a href="/en-gb">our website</a> with a detailed description of your complaint and any supporting information. Our team will investigate your complaint and aim to provide you with a response within 10 business days of receipt (noting that this timeframe is a target only as actual response times may vary depending on the nature and complexity of your complaint).</p>
+<p>If you are not satisfied with the outcome of your complaint, you may raise the matter further with us by replying to our response, or you may seek independent advice regarding any other rights or remedies available to you under applicable law.</p>
+<p>Nothing in this Section 17 limits any other rights you may have.</p>
+
+<h2 class="legal__h2" id="section-18">18. Links</h2>
+<p>Third-party services may link to Your Content (such as search engines or blogs), because we have no control over third-party services, we do not endorse and are not responsible or liable for any content, advertising, products or other materials available on such services.</p>
+<p>You further acknowledge and agree that we shall not be held responsible or liable, directly or indirectly, for any damage, loss caused or alleged to be caused by or in connection with the use of or reliance on any such goods or services available through any such third-party service.</p>
+
+<h2 class="legal__h2" id="section-19">19. Acceptance of Terms</h2>
+<p>To agree to these terms, you must be of legal age in your jurisdiction and over the age of 18. By using the Services, you are agreeing that the Services are being used of your own free will, free of any outside pressure and that you will comply with and be legally bound by these terms as well as our Privacy Policy, Code of Conduct, Advertising Policy and all applicable laws. If you do not agree to any provision of these Terms, you must discontinue the registration process, discontinue your use of the Services, and, if you are already registered, delete your account.</p>
+
+<h2 class="legal__h2" id="section-20">20. Liability</h2>
+<h3 class="legal__h3">20.1 NON-EXCLUDABLE OBLIGATIONS</h3>
+<p>To the extent that you acquire goods or services from us as a 'consumer' (as that term is defined in section 3 of the <em>Competition and Consumer Act 2010</em> (Cth)), you may have certain rights and remedies (including, without limitation, consumer guarantee rights) that cannot be excluded, restricted or modified by agreement.</p>
+<p>Nothing in these Terms operates to exclude, restrict or modify the application of any implied condition or warranty, provision, the exercise of any right or remedy, or the imposition of any liability, implied or conferred under the Australian Consumer Law or any other statute (a "<strong>Non-excludable Obligation</strong>"), the exclusion, restriction or modification of which would:</p>
+<ul>
+  <li>contravene that statute; or</li>
+  <li>cause any term of these Terms to be void.</li>
+</ul>
+<p>To the extent permitted by law, if any Non-excludable Obligation is imposed and we are able to limit its liability, then our liability to you for any damage, loss, cost, expense or liability arising out of, as a result of your use of the Site will be limited to, at our discretion:</p>
+<ul>
+  <li>in the case of products or goods:
+    <ul>
+      <li>replacement or repair of the products or goods or supplying the equivalent products or goods again; or</li>
+      <li>paying the cost of replacing or repairing the products or goods or of acquiring equivalent products or goods; and</li>
+    </ul>
+  </li>
+  <li>as applicable, in the case of services:
+    <ul>
+      <li>supplying the services again; or</li>
+      <li>paying the cost of having the services supplied again.</li>
+    </ul>
+  </li>
+</ul>
+<h3 class="legal__h3">20.2 LIMITATION OF LIABILITY</h3>
+<p>To the extent permitted by law, neither party is liable for any special, incidental, punitive, exemplary, indirect or consequential losses, as well as business interruption losses, loss of revenue, loss of anticipated savings, loss of profits, loss of goodwill, loss of reputation, loss of interest or business opportunity, costs of procurement or substitution of goods, technology or services, and loss of information or data (including the costs of recovering or reconstructing any lost or corrupted data), however so arising in connection with these Terms.</p>
+<p>To the extent permitted by law, Assembly Four's liability to you arising directly or indirectly under or in connection with these Terms, or the non-performance of these terms, and whether arising under any indemnity or statute, in tort (for negligence or otherwise) or on any other basis in law or equity is limited, in aggregate, to AUD $1,000.</p>
+
+<h2 class="legal__h2" id="section-21">21. Warranty</h2>
+<p>To the extent permitted by law and except in relation to Non-excludable Obligations, the services are provided on an 'as is' and 'as available' basis, without any warranties or conditions of any kind either express or implied, including but not limited to implied warranties and conditions of accuracy or reliability, title, merchantability, fitness for a particular purpose or non-infringement, or any other warranty, condition, guarantee or representation.</p>
+<p>We do not warrant and have no liability to any party (including to you) in relation to:</p>
+<ul>
+  <li>the accuracy, completeness or reliability of information available through the Services;</li>
+  <li>the safety, security, availability or functionality of the Services;</li>
+  <li>any websites or inputs provided by third parties; or</li>
+  <li>services not provided by us.</li>
+</ul>
+
+<h2 class="legal__h2" id="section-22">22. Indemnity</h2>
+<p>To the extent permitted by law, You indemnify us against any liability, loss, harm, damage, cost or expense we may suffer or incur (including as a consequence of any claim made by a third party, and including legal costs and expenses on a full indemnity basis) arising from or in connection with your content, your breach of these Terms or the terms and policies they incorporate by reference, your violation of any law or your violation of the rights of any third party in connection with the Services.</p>
+
+<h2 class="legal__h2" id="section-23">23. Termination of Services</h2>
+<h3 class="legal__h3">23.1 Termination by Assembly Four</h3>
+<p>We may terminate or suspend access to your Tryst.link account immediately, without prior notice or liability if:</p>
+<ul>
+  <li>you breach these Terms, our Advertising Policy, our Code of Conduct or any of our other policies;</li>
+  <li>in the event of an emergency or disaster or if a disruption or other business continuity event occurs which impacts our business operations or the provision of our Services;</li>
+  <li>in the event of a security incident or concern. This includes where we reasonably believe that your account has been compromised, or that your account or use of the Platform poses a security risk to the Platform, other users, or any third party; or</li>
+  <li>we consider that the refusal of registration or the closure of your user account is necessary to comply with our obligations at law.</li>
+</ul>
+<p>We may also terminate or suspend access to your Tryst.link account for any other reason with at least 60 days prior notice to your account's registered email address. Where we elect to do this, we encourage you to use up your Tryst Love Credit during this notice period (noting that to spend Tryst Love Credit you must have an active membership and access to your Tryst.link account). If you have any questions or concerns after receiving this notice you can reach out to us at by filling out a form on <a href="/en-gb">our website</a>.</p>
+<h3 class="legal__h3">23.2 Termination by users</h3>
+<p>If you wish to terminate your account, you may simply discontinue using the Platform, <a href="/en-gb">delete your account</a>, or request your account to be removed from the Platform. It is your responsibility to take a copy of all your content from your account prior to termination as we are not able to restore it. For information about how to download a copy of your content please contact support.</p>
+<p>Accounts are considered inactive if the most recent Tryst Love Credit was purchased or issued over 12 months (365 days) ago, and there has been no account activity for more than 6 months (180 days). This definition aids in identifying inactive accounts for notification and potential closure if no action is taken within 30 days of notification.</p>
+<h3 class="legal__h3">23.3 Consequences of termination</h3>
+<p>Upon termination of your account, your right to use the Services will cease immediately.</p>
+<p>Upon termination of your account, in accordance with our <a href="/privacy">Privacy Policy</a>, the Platform will remove your profile and photos but we may keep data required to comply with our legal obligations.</p>
+
+<h2 class="legal__h2" id="section-24">24. Governing law</h2>
+<p>Our Terms are governed by the laws of the State of Victoria and Australia, without regard to the conflict of law provisions. As a user you agree to submit to the exclusive jurisdiction and venue of the courts located in Melbourne, Australia.</p>
+<p>Use of the Service is unauthorised in any jurisdiction that does not give effect to all provisions of the Terms and any linked documents (including our Code of Conduct and policies).</p>
+
+<h2 class="legal__h2" id="section-25">25. General</h2>
+<h3 class="legal__h3">25.1 Assignment</h3>
+<p>You may not assign your rights under these Terms, or attempt or purport to do so, without our prior written consent (which may be given or withheld in our absolute discretion).</p>
+<h3 class="legal__h3">25.2 Force majeure</h3>
+<p>Neither party will be liable to the other for any failure to fulfil, or delay in fulfilling, its obligations caused by circumstances outside of its reasonable control.</p>
+<h3 class="legal__h3">25.3 Waiver</h3>
+<p>If we waive any rights available to us under these Terms on one occasion, this does not mean that we will waive those rights on any other occasion.</p>
+<h3 class="legal__h3">25.4 Severability</h3>
+<p>If any portions of these Terms are found to be invalid, unenforceable or illegal for any reason, those portions will be excluded to the minimum extent required by the law and the remaining Terms will continue in full force.</p>
+<h3 class="legal__h3">25.5 Entire agreement</h3>
+<p>These Terms constitute the entire agreement between the parties on its subject matter and supersedes any previous arrangements, agreements, representations, understandings or statements (whether verbally, in writing or in another format).</p>
+<h3 class="legal__h3">25.6 Relationship</h3>
+<p>The parties are independent contractors and nothing in these Terms creates a relationship of principal/agent, partnership or joint venture.</p>
+
+<h2 class="legal__h2" id="section-26">26. Modifications of Terms</h2>
+<p>We reserve the right at our sole discretion to modify or replace the Terms (a "Modification").</p>
+<p>Where the Modification results in a positive, neutral or minor detrimental impact on you we may make this Modification immediately without notifying you, except by publishing the amended Terms on the Site.</p>
+<p>Where the Modification results in a material detrimental impact on your use of the Services we will notify you of the changes to these Terms at least 60 days prior to the Modification coming into effect, by notice to your account's registered email address or by a notice on the Platform (<strong>Modification Notice Period</strong>).</p>
+<p>For non-material Modifications, your continued use of the Site constitutes agreement to our revision of these Terms. As a user you will be able to request previous versions of our Terms of Service from support.</p>
+<p>For material Modifications, once we have notified you of the proposed Modification, you may, within 10 days of receipt of that notice, elect to terminate your membership, close your account and stop using the Services. Where you elect to terminate your membership, this will take effect at the end of the Modification Notice Period, unless you would like to terminate and close your account earlier. Where you elect to terminate, we encourage you to use your Tryst Love Credit during the Modification Notice Period (noting that to spend your TLC you must have an active membership). If you do not elect to terminate within the 10 day period, you waive your right to terminate under this Section 26.</p>
+<p>You are responsible for reviewing and becoming familiar with any such Modifications. By continuing to use the Platform that will constitute your acceptance of the terms as modified.</p>
+    `.trim(),
+  },
+  'legal-notices': {
+    title: 'Legal Notices',
+    bodyHtml: `
+<p>Please send all legal notices to the address below, including all relevant information to allow our team to respond.</p>
+<ul>
+  <li><a href="mailto:legal@tryst.link">legal@tryst.link</a></li>
+</ul>
+<h2 class="legal__h2">DMCA Notices</h2>
+<p>If you need to send us a DMCA Takedown Notice, please make sure you include everything that we need to action it. <a href="/en-gb">Refer to our article about sending a good, actionable, DMCA Notice</a>.</p>
+    `.trim(),
+  },
+  'anti-exploitation': {
+    title: 'Anti-Exploitation Policy',
+    updated: '2022-08-01',
+    bodyHtml: `
+<p>Tryst.link is vehemently against all forms of exploitation and harm.</p>
+<p>Modern slavery, <a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/dont-call-it-sex-trafficking/" target="_blank" rel="noreferrer">human and labour trafficking</a> are abhorrent crimes that are often felt by the most vulnerable in our communities such as migrants, people of colour, and members of the LGBTQIA+ community.</p>
+<p>Tryst.link is committed to acting ethically by promoting a culture that supports harm reduction, human rights, transparency and accountability to all of our business dealings and believe everyone has the right to autonomy, safe working conditions, and to be treated with kindness, dignity and respect.</p>
+
+<h2 class="legal__h2">Working towards fighting exploitation on and offline</h2>
+<p>Tryst.link actively works towards fighting exploitation on and offline by:</p>
+
+<h3 class="legal__h3">Informed Consent</h3>
+<p>This platform does not target or intend to target anyone under the age of 18, nor does it allow users under the 18 to advertise on the platform.</p>
+
+<h3 class="legal__h3">Supporting organisations based in harm reduction and fact</h3>
+<p>As an organisation working with marginalised individuals, we feel we have a responsibility to provide real world support beyond simply "raising awareness" or giving money to a hotline.</p>
+<p>We provide our expertise and financial support to organisations that base their work on the <a href="https://harmreduction.org/about-us/principles-of-harm-reduction/" target="_blank" rel="noreferrer">principals of harm reduction</a> and who are active on the ground, <a href="https://harmreduction.org/issues/sex-work/" target="_blank" rel="noreferrer">providing support to those as risk of exploitation</a>. We also support groups that work towards legislative changes that are proven to reduce exploitation such as the decriminalisation of sex work and the SAFE sex work act.</p>
+
+<h3 class="legal__h3">Community Driven Policy</h3>
+<p>Tryst.link actively works with experts, advocates and members of our community based in anti-human trafficking, anti-exploitation, and human rights to produce the best possible policy outcomes for our users. Our policies are informed by credible research from well respected authoritative organisations such as the World Health Organisation, Amnesty International and Freedom Network USA.</p>
+
+<h3 class="legal__h3">Active moderation</h3>
+<p>We hire directly from our community to ensure that moderation decisions are approached with a nuanced understanding of the unique challenges, circumstances and sensitivities our users face and can provide appropriate support.</p>
+
+<h3 class="legal__h3">Decriminalisation of sex work prevents trafficking and abuse</h3>
+<p>We support the full decriminalisation of sex work as an approach to building resilience against trafficking for sexual exploitation. While it is often presented as an option, <a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/false-promise-of-nordic-model-of-sex-work/" target="_blank" rel="noreferrer">the Nordic Model</a> (also known as the Swedish Model, <a href="https://decriminalizesex.work/why-decriminalization/briefing-papers/debunking-the-entrapment-model/" target="_blank" rel="noreferrer">the Entrapment Model</a>, the Equality Model or the decriminalisation of ONLY sex workers but not their clients) is not decriminalisation. These models cause harm and perpetuate discrimination and stigma against both sex workers and victims of exploitation.</p>
+<p>You can read more about the need to advocate for full decriminalisation of sex work and the need to establish clear legal distinctions between consensual sex work and crimes like human trafficking over at <a href="https://www.freedomunited.org/trafficking-sexual-exploitation" target="_blank" rel="noreferrer">Freedom United USA</a>, <a href="https://www.amnesty.org/en/documents/pol30/4062/2016/en/" target="_blank" rel="noreferrer">Amnesty International</a>. Further information can be found in the linked resources at the end of this document.</p>
+
+<h3 class="legal__h3">Report Policy Violation</h3>
+<p>If you suspect a user, us, team, contractors, or any third party doing business on our behalf has violated this policy, please contact legal@tryst.link.</p>
+<p>We will coordinate with relevant stakeholders to investigate, and if the report is substantiated, corrective action will be taken, including but not limited to termination and legal action.</p>
+
+<h2 class="legal__h2">Resources</h2>
+<ul>
+  <li><a href="https://www.freedomunited.org/trafficking-sexual-exploitation/" target="_blank" rel="noreferrer">Trafficking for sexual exploitation</a> explainer by Freedom Unlimited</li>
+  <li><a href="https://decriminalizesex.work/why-decriminalization/briefing-papers/human-trafficking-and-sex-work/" target="_blank" rel="noreferrer">Human trafficking and sex work</a> video by Decriminalize Sex Work</li>
+  <li><a href="https://www.hrw.org/news/2019/08/07/why-sex-work-should-be-decriminalized" target="_blank" rel="noreferrer">Why sex work should be decriminalized</a> by Human Rights Watch</li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/decriminalise-sex-work-prevent-trafficking-and-abuse/" target="_blank" rel="noreferrer">Decriminalise sex work to prevent trafficking and abuse</a> by openDemocracy</li>
+  <li><a href="https://scarletalliance.org.au/library/briefing_paper_full_decrim" target="_blank" rel="noreferrer">Full decriminalisation of sex work in Australia [PDF]</a> briefing paper by Scarlet Alliance, the Australian Sex Workers Association</li>
+  <li><a href="https://journalofethics.ama-assn.org/article/decreasing-human-trafficking-through-sex-work-decriminalization/2017-01" target="_blank" rel="noreferrer">Decreasing human trafficking through sex work decriminalization</a> by the American Medical Association's Journal of Ethics</li>
+</ul>
+    `.trim(),
+  },
+  privacy: {
+    title: 'Privacy Policy',
+    bodyHtml: `
+<h2 class="legal__h2" id="section-1">1. Who are we and what do we do?</h2>
+<p>Hello! We're jumping with joy to see you have decided to use our Tryst.link services and products (which we will refer to as the "Services" or the "Platform").</p>
+<p>Tryst.link is designed, developed and delivered as an Assembly Four Pty Ltd (<abbr title="Australian Business Number">ABN</abbr> 42 625 731 008) project based out of Melbourne, Australia. We are a collective of sex workers and technologists dedicated to empowering the communities we serve. We build technological solutions for sex workers – in collaboration with them.</p>
+<p>Privacy is important to us and it's our policy to respect your privacy for any information we may collect across our website, Tryst.link, and any services we may own and operate.</p>
+
+<h2 class="legal__h2" id="section-2">2. About this Privacy Policy</h2>
+<p>This Privacy Policy describes the information Assembly Four Pty Ltd (<abbr title="Australian Business Number">ABN</abbr> 42 625 731 008) ("Assembly Four", "we", "us", "our") collects, how we use it, how we store it and whom it is shared with.</p>
+<p>Please read the following Privacy Policy to understand how we collect, use, disclose, store, handle and protect your personal information. We seek to comply with relevant laws, including but not limited to:</p>
+<ul>
+  <li>in Australia – the <em>Privacy Act 1988</em> (Cth) (<strong>Privacy Act</strong>), Australian Privacy Principles (<strong>APPs</strong>) and other relevant privacy legislation;</li>
+  <li>in Europe – the <em>EU General Data Protection Regulation</em> (<strong>EU GDPR</strong>) and other relevant privacy laws;</li>
+  <li>in the United Kingdom – the <em>UK General Data Protection Regulation</em> (<strong>UK GDPR</strong>), the <em>Data Protection Act 2018</em> (UK) and other relevant privacy laws.</li>
+</ul>
+<p>We hope that this policy will help you make an informed decision about our personal information handling practices.</p>
+<p>If you are under the age of 18, you are not permitted to use our Platform and Services. We do not direct or advertise our Services to anyone under the age of 18 and the age of majority. Hence, we do not knowingly collect personal information from anyone under 18 and the age of majority.</p>
+<p>If you have any issues, questions or concerns with our Privacy Policy, please contact us through hello@tryst.link. Please be advised that any explanation we provide cannot be considered legal advice.</p>
+<p>By using Tryst.link, you are agreeing to the <a href="/terms">Terms of Service</a>, <a href="/advertising-policy">Advertising Policy</a>, <a href="/code-of-conduct">Code of Conduct</a>, and <a href="/privacy">Privacy Policy</a>.</p>
+
+<h2 class="legal__h2" id="section-3">3. What is personal information?</h2>
+<h3 class="legal__h3">Personal information</h3>
+<p>Privacy and data protection laws around the world define 'personal information' (often also called 'personal data') differently, but generally speaking, this means any information relating to an identified or identifiable person.</p>
+<p>In this Privacy Policy, 'personal information' has the meaning set out in the Australian Privacy Act, unless you are located in another jurisdiction, and then the equivalent definition under the privacy laws of that jurisdiction applies:</p>
+<ul>
+  <li>under the Australian Privacy Act, 'personal information' means information or an opinion about an identified individual or an individual who is reasonably identifiable, whether the information or opinion is true or recorded in a material form or not; and</li>
+  <li>under the EU GDPR and UK GDPR, 'personal data' means any information relating to an identified or identifiable natural person (a 'data subject').</li>
+</ul>
+<h3 class="legal__h3">Sensitive Information</h3>
+<p>Some types of personal information are classified as 'sensitive information', 'special category data' or 'health information'. These types of information are subject to additional protection under privacy laws.</p>
+<p>This category of information may include information about your racial or ethnic origin, sexual preferences, religious or philosophical beliefs or your health information. Your health information includes information about your health status (including any disability or illness).</p>
+<p>We only collect and use your sensitive or health information where you have provided your consent to do so, where we are required or authorised by or under law to do so (including under applicable privacy legislation).</p>
+
+<h2 class="legal__h2" id="section-4">4. What information do we collect?</h2>
+<p>The types of personal information we collect about you will depend on why we are collecting the information and the nature of your interaction with our Services. This includes:</p>
+<ul>
+  <li>photo identity and age verification data (ID type (such as passport or driver licence), date of birth, and biometric information including images of the face, photo with sign "I am signing up for tryst.link");</li>
+  <li>profile text and images. Given the nature of Tryst.link, this may include:
+    <ul>
+      <li>your sensitive or health information, including your sexual orientation or preferences and racial or ethnic origin;</li>
+      <li>your social media handles and details; and</li>
+      <li>images;</li>
+    </ul>
+  </li>
+  <li>your working name;</li>
+  <li>your gender and pronouns;</li>
+  <li>your base hourly rate;</li>
+  <li>your home location;</li>
+  <li>your IP Address;</li>
+  <li>your device type;</li>
+  <li>your username;</li>
+  <li>your email address;</li>
+  <li>credit card or other payment information; and</li>
+  <li>your phone number (if provided).</li>
+</ul>
+<p>We also collect information about you automatically when you use our Services, as well as from third parties. This is explained more in Section 5 '<em>How do we collect your information?</em>' below.</p>
+
+<h2 class="legal__h2" id="section-5">5. How do we collect your information?</h2>
+<p>There are three basic ways we collect your information:</p>
+<ul>
+  <li>information you choose to give us;</li>
+  <li>information we receive automatically when you use our services; and</li>
+  <li>information we receive from third parties.</li>
+</ul>
+<p>Where you consent to our use of personal information about you for a specific purpose, you have the right to change your mind at any time (but this will not affect any processing that has already taken place).</p>
+<h3 class="legal__h3">Information you choose to give us</h3>
+<p>When you interact with our Services, we collect the information that you choose to share with us. <a href="/en-gb">You can read more about our data retention policies in our data handling explainer</a>.</p>
+<p>Most of our Services require you to create an account, so we may need to collect information for compliance purposes and to enable features. The categories of personal information we collect directly from you are set out above in Section 2 ('<em>What information do we collect?</em>').</p>
+<h3 class="legal__h3">Information we automatically receive when you use our Services</h3>
+<p>When you use our Services, we collect information about which of those Services you've used and how you've used them. For example, we know you have searched for certain terms, viewed content, and posted a comment.</p>
+<p>The types of information we collect when you use our Services include:</p>
+<ul>
+  <li>how you interact with the Services, such as which pages, what categories you browse and what pages you consult;</li>
+  <li>how you communicate with the other users, such as the time, date, sender, recipient of a message, the number of messages you exchange with other users. For clarity, we do not access the content of your messages;</li>
+  <li>device-specific information, such as the hardware model, operating system version, unique device identifiers, browser type, language, wireless network, and mobile network information;</li>
+  <li>information about your location;</li>
+</ul>
+<p>We may use cookies and other technologies, such as web beacons, web storage, and unique device identifiers, to collect information about your activity, browser, and device. All of our cookies are self-hosted and include provider-facing analytics, web analytics cookies, feature flags, algorithm shuffle seed number, search preferences and anti-fraud cookies. For more information about cookies, and how to disable cookies, visit <a href="https://www.allaboutcookies.org" target="_blank" rel="noreferrer">www.allaboutcookies.org</a>.</p>
+<h3 class="legal__h3">Information we receive from third parties</h3>
+<p>We may collect information that other users provide about you when they use our Services. For example, if another user has referred you to our Services we may combine the information we collect from that user with other information we have collected about you. We may also obtain information from other third-party sources and combine that with the information we collect through our Services.</p>
+
+<h2 class="legal__h2" id="section-6">6. Why do we collect your information and how do we use it?</h2>
+<p>We may collect, hold, use and disclose information for the following purposes and personal information will not be further processed in a manner that is incompatible with these purposes:</p>
+<ul>
+  <li>to enable you to customise or personalise your experience of our Platform and websites;</li>
+  <li>to enable you to access and use our Platform and websites, associated applications and associated social media platforms;</li>
+  <li>to contact and communicate with you;</li>
+  <li>for internal record keeping and administrative purposes;</li>
+  <li>for billing, analytics, market research and business development, including to operate and improve our Platform and websites, associated applications and associated social media platforms;</li>
+  <li>for advertising and marketing, including to send you promotional information about our products and services and information about third parties that we consider may be of interest to you;</li>
+  <li>to verify your identity, age and prevent fraud or other unauthorised or illegal activity; and</li>
+  <li>to comply with our legal obligations and resolve any disputes that we may have.</li>
+</ul>
+<p>In some cases, we process identifiers and will use third party service providers to process biometric information for the purpose of verifying your identity.</p>
+<p>We may also store some information locally on your device. For example, we may store information as local cache so that you can view content faster while consuming less bandwidth. If you wish to delete this information, please refer to your web browser documentation.</p>
+<h3 class="legal__h3">Lawful basis</h3>
+<p>We will process your personal information lawfully, fairly and in a transparent manner, in accordance with applicable privacy laws.</p>
+<p>Where you are located in Europe or the United Kingdom, we will only use personal data about you if we have a lawful basis to do so. The lawful bases we rely on to process your data are as follows:</p>
+<ul>
+  <li>where you have given us your consent;</li>
+  <li>where processing of your personal information is necessary for the performance of a contract with you;</li>
+  <li>to meet our legal obligations; and</li>
+  <li>to pursue our legitimate business interests, including providing our Platform and Services, fraud prevention, and managing our relationship with our customers and service providers.</li>
+</ul>
+<p>Where we process special categories of personal data, we will additionally ensure that a valid condition under Article 9(2) of the EU GDPR or UK GDPR applies.</p>
+
+<h2 class="legal__h2" id="section-7">7. Automated Decision-Making</h2>
+<p>Assembly Four is committed to the responsible use of automated decision-making technologies. We may use personal information to support our operations, delivery of our services and decision-making.</p>
+<p>Specifically, we use information about your access and use of our services (such as IP addresses) to detect and prevent fraud and ensure trust in our Platform and Services (a 'trust signal'). Where a trust signal indicates actual or attempted fraudulent activity, we will review the specific circumstances and take steps to address or prevent this fraud. This may include suspending, blocking, terminating or limiting your access to our Platform and Services.</p>
+
+<h2 class="legal__h2" id="section-8">8. Direct Marketing</h2>
+<p>We may from time to time send you direct marketing communications (either through mail, SMS or email), including any news and exclusive offers, promotions, events, or information about our products and services you may be interested in.</p>
+<p>You may opt-out of receiving direct marketing communications at any time. To unsubscribe from our email database or opt-out of communications (including marketing communications), please contact us at <em>hello@tryst.link</em> or opt-out using the opt-out facilities provided in the communication.</p>
+
+<h2 class="legal__h2" id="section-9">9. Disclosure of personal information to third parties</h2>
+<p>We may disclose personal information to:</p>
+<ul>
+  <li>third party service providers and processors for the purpose of enabling them to provide their services to us. This includes IT service providers, age verification services, data storage, web-hosting and server providers, debt collectors, maintenance or support providers, marketing or advertising providers, professional advisors and payment systems operators;</li>
+  <li>our employees, contractors and/or related entities; and</li>
+  <li>courts, tribunals, regulatory authorities and law enforcement officers, as required by law, in connection with any actual or prospective legal proceedings, or in order to establish, exercise or defend our legal rights.</li>
+</ul>
+
+<h2 class="legal__h2" id="section-10">10. International transfers of personal information</h2>
+<p>We may disclose your personal information to overseas recipients, such as to our related bodies corporate and service providers located overseas in order to provide our Services and Platform, and to obtain services connected with our business.</p>
+<p>These overseas recipients are located in Estonia, the United Kingdom, the United States, Australia, Canada, Switzerland, Germany, Netherlands, Denmark and Finland.</p>
+<h3 class="legal__h3">Safeguards and disclosing or storing personal information overseas</h3>
+<p>Where we disclose or store personal information overseas, we will do so in a manner that complies with applicable privacy laws. This includes taking steps to ensure that the recipient maintains adequate privacy and data security and practices to manage and secure personal information, in accordance with applicable privacy requirements. These measures may include:</p>
+<ul>
+  <li>ensuring your personal information is transferred to recipients in jurisdictions that have comparable privacy protections or an 'adequacy decision.' For example, for transfers outside of the European Union or United Kingdom, to jurisdictions that the European Commission or United Kingdom government has determined offer adequate protection of your personal information. A list of countries that the European Commission has issued an 'adequacy decision' is available here: <a href="https://commission.europa.eu/law/law-topic/data-protection/international-dimension-data-protection/adequacy-decisions_en" target="_blank" rel="noreferrer">commission.europa.eu</a>; and</li>
+  <li>entering into enforceable contractual arrangements with the overseas recipients to ensure that any personal information disclosed overseas remains adequately protected. We will ensure that any transfer of personal information from countries in the European Economic Area (EEA) to countries outside the EEA will be protected by appropriate safeguards, for example by using standard data protection clauses approved by the European Commission, the use of binding corporate rules or other legally accepted means.</li>
+</ul>
+
+<h2 class="legal__h2" id="section-11">11. Biometric Information</h2>
+<p>To help keep our Platform and Services safe, we engage third party service providers to verify your identity, your age and the authenticity of the identification documents you provide to us, using facial recognition technology. This technology creates a mathematical representation of your facial features from a live scan of your face, your selfie, and the government-issued identification document you submit.</p>
+<p>Where applicable, we may process your biometric information to:</p>
+<ul>
+  <li>confirm that you are a real, living person and to prevent the use of methods that would allow someone to represent themselves as another person;</li>
+  <li>match your selfie against the government-issued identification document you submit, so as to help ensure that nobody is impersonating you; and</li>
+  <li>help confirm your age.</li>
+</ul>
+<p>We will ask you to provide your consent to the processing of your biometric information, and you may withdraw that consent at any time (but this will not affect the lawfulness of any collection, use, processing or disclosure that took place before you withdrew it). This Privacy Policy may not always reflect the privacy practices of these third party service providers, and we therefore encourage you to review their privacy notices and terms and conditions.</p>
+
+<h2 class="legal__h2" id="section-12">12. Business Transfers</h2>
+<p>If we or our assets are acquired, or in the unlikely event that we go out of business or enter bankruptcy, we would not include your data among the assets transferred to any parties who acquire us without consent. You acknowledge that such transfers may occur, and that any parties who acquire us may continue to use your personal information with your expressed consent or as permitted under applicable laws.</p>
+
+<h2 class="legal__h2" id="section-13">13. Data Protection, Storage and Retention</h2>
+<h3 class="legal__h3">How do we protect your personal information?</h3>
+<p>We implement reasonable measures to protect and safeguard your personal information from misuse, loss, theft and unauthorised access, modification or disclosure. Our Platform and Services are designed in ways to keep your data as safe and private as possible.</p>
+<p>We maintain a range of security measures to protect your information, including encrypting your data, applying access control measures and minimising the information we hold about you. For more information about our security practices please see '<a href="/en-gb">how do you keep my data safe</a>'.</p>
+<p>However, that being said, no method of electronic transmission or storage is 100% secure and we cannot guarantee absolute data security. Due to the fact that the Internet is inherently insecure, we cannot guarantee the security of transmission of personal information disclosed to us online. Accordingly, you transmit your personal information to us online at your own risk and are encouraged to exercise care in sending personal information via the internet.</p>
+<p>Please notify us immediately if you know or reasonably suspect that your personal information has been subject to any data breach, breach of security or other unauthorised activity.</p>
+<h3 class="legal__h3">How do we store your personal information?</h3>
+<p>We store your personal information on encrypted servers located in the European Union.</p>
+<p>With respect to credit card information specifically, we do not store any credit card numbers on our servers, we simply transmit them over to our trusted payment provider via encrypted means, following the industry standards, including 3DSecure2 where available from the card issuer.</p>
+<h3 class="legal__h3">How long do we keep your personal information?</h3>
+<p>We don't keep personal information for longer than is necessary and are committed to keeping as little user data as possible. Generally, we will retain your personal information for the period necessary for the purposes for which your personal information was collected (as outlined in this Privacy Policy). For example, we keep your personal information while you have an active account with us. Once an account has been marked as inactive or has been closed, we will delete eligible account data within 90 days.</p>
+<p>Where you request deletion of your information, we delete all your profile information, including photos. We also delete verification information once we have completed a verification check (usually within 24 hours).</p>
+<p>Where required by law, we will retain your personal information to comply with our legal obligations (such as payment processor compliance, financial record keeping, etc).</p>
+<p>For more information about our data retention and deletion practices, please see <a href="/en-gb">how we keep data safe</a>.</p>
+
+<h2 class="legal__h2" id="section-14">14. Your rights and controlling your personal information</h2>
+<h3 class="legal__h3">Individuals located in Australia</h3>
+<p>If you are located in Australia you may have the following rights:</p>
+<ul>
+  <li>you may choose not to provide us with your personal information, or use a pseudonym when engaging with us or our Services. If you choose to do so, we will let you know how this affects your use of our Platform and Services (if applicable);</li>
+  <li>you may request details or a copy of the personal information that we hold about you. To do so, please contact us using the contact details below. Where possible, we will provide this information in CSV format or other easily readable machine format; and</li>
+  <li>if you believe that any information we hold about you is inaccurate, out of date or incomplete, you may request that we correct this issue by contacting us using the details below. Where we agree that the information needs to be corrected, we will update it. If we do not agree, you can request that we make a record of your correction request with the relevant information.</li>
+</ul>
+<h3 class="legal__h3">Individuals located in the EU and United Kingdom</h3>
+<p>If you are located in Europe or the United Kingdom, you may have the following rights:</p>
+<ul>
+  <li>the right to access, rectify or update the personal information we hold about you;</li>
+  <li>the right to request erasure of personal data we hold about you, for example if the personal data is no longer necessary to provide services to you (i.e. the 'right to be forgotten');</li>
+  <li>the right to require us to stop using all or some of your personal data (for example, if we no longer have a legal right to keep using it) or to restrict our use of your personal data (for example, if you consider that the personal data we hold about you is inaccurate or if it is unlawfully held);</li>
+  <li>the right to data portability. In some circumstances you have the right to be provided with a copy of the personal data we hold about you in a structured, machine-readable and commonly used format;</li>
+  <li>the right to object. You may object to your personal data being processed in certain circumstances, where this processing is occurring for direct marketing purposes, or where the processing is occurring on the lawful bases of 'legitimate interests' or a 'public task';</li>
+  <li>the right not to be subject to a decision based solely on automated decision making, which produces legal effects concerning you or similarly significantly affects you; and</li>
+  <li>the right to withdraw consent. You may withdraw your consent at any time where we relied on your consent to process your personal data.</li>
+</ul>
+<p>We may ask you to provide suitable identification when you seek to exercise any of these rights. Please contact us at hello@tryst.link if you are seeking to exercise any of these rights.</p>
+
+<h2 class="legal__h2" id="section-15">15. Third-party and external sites</h2>
+<p>Our Platform or website(s) may link to external sites that are not operated by us. Please be aware that we have no control over the content and policies of those sites and cannot accept responsibility or liability for their respective privacy practices.</p>
+
+<h2 class="legal__h2" id="section-16">16. Changes to this policy</h2>
+<p>At our discretion, we may change our privacy policy to reflect our current privacy handling practices. We will take reasonable steps to let users know about changes via our Platform or website(s). Your continued use of this site after any changes to this policy will be regarded as acceptance of our practices around privacy and personal information.</p>
+<p>If we make a significant change to our personal information handling practices which requires you to provide your consent, for example changing a lawful basis on which we process your personal information, we will ask you to re-consent.</p>
+
+<h2 class="legal__h2" id="section-17">17. Questions or complaints?</h2>
+<p>If you believe that we have breached a relevant privacy or data protection law and wish to make a complaint, please contact our Data Controller Officer and Data Protection Officer at legal@tryst.link and provide us with full details of the alleged breach. We will promptly investigate your complaint and respond to you, in writing, setting out the outcome of our investigation and the steps we will take to deal with your complaint.</p>
+<p>If you consider your concerns have not been resolved satisfactorily by us, you also have the right to contact a regulatory body or data protection authority in relation to your complaint, and can contact:</p>
+<ul>
+  <li>if you are located in Australia - the Office of the Australian Information Commissioner on 1300 363 992 or visit their website at <a href="https://www.oaic.gov.au/" target="_blank" rel="noreferrer">www.oaic.gov.au</a>;</li>
+  <li>if you are located in the United Kingdom – the Information Commissioner's Office on 0303 123 1113 or visit their website at <a href="https://ico.org.uk/" target="_blank" rel="noreferrer">www.ico.org.uk</a>; and</li>
+  <li>if you are located in the European Union – your local data protection authority: <a href="https://edpb.europa.eu/about-edpb/board/members_en" target="_blank" rel="noreferrer">www.edpb.europa.eu/about-edpb/board/members_en</a>.</li>
+</ul>
+
+<h2 class="legal__h2" id="privacy-contacts">Privacy Contacts</h2>
+<p>Data Controller Officer and Data Protection Officer</p>
+<p>Tryst - an Assembly Four Pty Ltd project</p>
+<p>legal@tryst.link</p>
+    `.trim(),
+  },
+}
+
+function LegalPage({ slug }: { slug: string }) {
+  const page = LEGAL_PAGES[slug]
+  if (!page) {
+    return (
+      <section className="trystfaq">
+        <div className="trystfaq__hero">
+          <div className="trystfaq__container">
+            <div className="trystfaq__hero-row">
+              <h1>Page not found</h1>
+            </div>
+          </div>
+        </div>
+        <div className="trystfaq__band">
+          <div className="trystfaq__container">
+            <p style={{ textAlign: 'center' }}>Sorry, this legal page has not been published yet.</p>
+          </div>
         </div>
       </section>
-    </>
+    )
+  }
+  return (
+    <section className="trystfaq">
+      <div className="trystfaq__hero">
+        <div className="trystfaq__container">
+          <div className="trystfaq__hero-row">
+            <h1>{page.title}</h1>
+          </div>
+        </div>
+      </div>
+      <div className="trystfaq__band">
+        <div className="trystfaq__container">
+          <article className="legal" dangerouslySetInnerHTML={{ __html: page.bodyHtml }} />
+          {page.updated && <p className="legal__updated">Last updated: {page.updated}</p>}
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -2451,6 +3650,1105 @@ const CURRENCY_RATES: Record<string, { label: string; rate: number }> = {
   USD: { label: 'USD$', rate: 1.082 },
   CAD: { label: 'CAD$', rate: 1.559 },
   AUD: { label: 'AUD$', rate: 1.668 },
+}
+
+/* ------------------------------------------------------------------ */
+/* Blog post: /blog/{slug}                                              */
+/* ------------------------------------------------------------------ */
+type BlogPost = {
+  title: string
+  heroImage: string
+  bodyHtml: string
+}
+
+const BLOG_POSTS: Record<string, BlogPost> = {
+  'best-backpage-alternatives-that-real-escorts-actually-use-written-by-an-escort': {
+    title: 'The best Cityxguide / Backpage Alternatives that escorts, like me, actually use!',
+    heroImage: 'https://tryst-blog-assets.a4cdn.org/2019/10/Best-Backpage-Alternatives-1.png',
+    bodyHtml: `
+<p>In 2018, the <a href="https://www.vice.com/en_us/article/vbxqv3/backpage-sex-trafficking-texas-carl-ferrer" target="_blank" rel="noreferrer">U.S department of justice seized and shutdown Backpage.com</a>, as well as it's affiliates. In an instant, thousands of escorts, massage therapists, and BDSM providers had no way of finding clients. Since the shut down, a large array of "backpage alternatives" have popped up across the globe, some reliable and some not. We're here to put these so-called alternatives to rest, so you can find workers without the hassle of trawling through scams and fake ads. We came up with the list below by consulting sex worker peer groups as well as sex workers on Switter (<a href="https://assemblyfour.com/switter-public-statement" target="_blank" rel="noreferrer">RIP</a>) and Twitter to understand where they actually post ads. We have not received payment for listing any of the sites below. We want to help both clients and workers find ad platforms which are reputable, reliable and work for them. We've also added a few links to a handful of other adult blogs who have created their own recommendation lists.</p>
+<figure class="blog-post__embed">
+  <div class="blog-post__video">
+    <iframe src="https://www.youtube.com/embed/DPchvgMsjl8?feature=oembed" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen title="Backpage documentary"></iframe>
+  </div>
+  <figcaption><p>If you would like to know more about what happened to Backpage, we recommend the above mini documentary. We will continue to add to this document.</p></figcaption>
+</figure>
+<h3>Want to fight back against this type of censorship?</h3>
+<p>Unfortunately for sex workers, clients of sex workers and marginalised people globally censorship and discrimination has only worsened since 2018. You can find out more about <a href="/blog/sex-work-online-linguistics-and-censorship/">online censorship for sex workers</a> in this article. While politicians and anti sex/choice groups are hellbent on erasing sexual expression from the internet, it is important to remember there are easy ways you can fight back including:</p>
+<ul>
+  <li>Understand that <a href="https://decriminalizesex.work/" target="_blank" rel="noreferrer">decriminalisation, not legalisation</a> is what sex workers want. Hundreds of researchers and scientists also advocate for the decriminalisation of sex work as the most effective way to reduce violence against sex workers and victims of exploitation.</li>
+  <li>Understand the difference between human trafficking and sex work and countering misinformation such as that which lead to the seizure of Backpage.</li>
+  <li>Advocate for the decriminalisation and destigmatisation of sex work, sex workers and their clients. Hold politicians to account when they pass harmful legislation. Counter misinformation about sex work and sex workers online.</li>
+</ul>
+<hr/>
+<h2>1. <a href="/">Tryst.link</a></h2>
+<p><strong>Workers ranging from: approx. $200 - $1100 per hour</strong></p>
+<p>Voted #1 on Pleasure Seeker</p>
+<p><strong>Pros:</strong></p>
+<ul>
+  <li>Second largest escort directory globally</li>
+  <li>Ability to search by price, location etc.</li>
+  <li>Ability to favorite and save providers</li>
+  <li>All workers are verified and matched to the pictures in their profile</li>
+  <li>Built by sex workers and professional software engineers</li>
+  <li>International user base</li>
+  <li>Available now function</li>
+  <li>Excellent support</li>
+  <li>Sex worker community blog</li>
+  <li>TLC donation matching program</li>
+  <li>Promotes workers on social media</li>
+  <li>In-platform messaging system</li>
+  <li>Cheap or free to have a live verified ad</li>
+</ul>
+<p><strong>Cons:</strong></p>
+<ul>
+  <li>Does not have reviews</li>
+  <li>Small team (but very nice!)</li>
+  <li>Member dashboard a little busy, but we're on working on it</li>
+</ul>
+<figure><img src="https://tryst-blog-assets.a4cdn.org/2022/09/tryst-link.png" alt="tryst-link" loading="lazy" /></figure>
+<hr/>
+<h2>2. <a href="https://www.slixa.com/" target="_blank" rel="noreferrer">Slixa</a></h2>
+<p><strong>Workers ranging from: approx $500 - $2000 per hour</strong></p>
+<p><strong>Pros:</strong></p>
+<ul><li>Has excellent support</li><li>Promotes workers on Twitter</li><li>Modern layout</li><li>Has community blog</li></ul>
+<p><strong>Cons:</strong></p>
+<ul><li>Is expensive for providers to post ads</li><li>Only really caters to "high end providers"</li><li>Does not have reviews</li><li>Only has traffic in some cities</li></ul>
+<figure><img src="https://tryst-blog-assets.a4cdn.org/2022/09/slixa--1-.png" alt="Slixa" loading="lazy" /></figure>
+<hr/>
+<h2>3. <a href="https://preferred411.com/" target="_blank" rel="noreferrer">P411</a></h2>
+<p><strong>Workers ranging from: approx. $400 - $1100 per hour</strong></p>
+<p><strong>Pros:</strong></p>
+<ul><li>All of the users are verified with ID</li><li>Has an established user base of escorts and clients</li><li>Operates on an "okay" system</li></ul>
+<p><strong>Cons:</strong></p>
+<ul><li>Can be a lengthy process to sign up for</li><li>Prioritises paid links in header and menu over provider ads</li></ul>
+<figure><img src="https://tryst-blog-assets.a4cdn.org/2019/10/Screen-Shot-2019-10-09-at-9.30.06-pm-1.png" alt="P411" loading="lazy" /></figure>
+<hr/>
+<h2>4. <a href="https://privatedelights.ch/" target="_blank" rel="noreferrer">Private Delights</a></h2>
+<p><strong>Workers ranging from: approx $400 - $1000 per hour</strong></p>
+<p><strong>Pros:</strong></p>
+<ul><li>You can post reviews</li><li>Sometimes promotes workers on Twitter</li></ul>
+<p><strong>Cons:</strong></p>
+<ul><li>Hard to find workers</li><li>Not designed well</li><li>Rumoured to not be run by sex workers</li><li>Does not verify all of it's users</li><li>Has been reported for fake profiles</li><li>Is expensive to keep an ad active</li><li>Hosted on Amazon Web Services</li></ul>
+<figure><img src="https://tryst-blog-assets.a4cdn.org/2022/09/private-delights--1-.png" alt="Private Delights" loading="lazy" /></figure>
+<hr/>
+<h2>5. <a href="https://www.eros.com/" target="_blank" rel="noreferrer">Eros</a></h2>
+<p><strong>Workers ranging from: approx. $500 - $1100 per hour</strong></p>
+<p><strong>Pros:</strong></p>
+<ul><li>Is the oldest and most well-known platform</li></ul>
+<p><strong>Cons:</strong></p>
+<ul><li>Reported terrible customer service</li><li>Is very expensive</li><li>Only really caters to "high end providers"</li><li>Not run by sex workers</li><li>Prioritises paid ads above provider ads</li><li>Hosted behind Cloudflare, who have actively harmed sex workers with the deplatforming of Switter.</li></ul>
+<figure><img src="https://tryst-blog-assets.a4cdn.org/2022/09/eros.png" alt="Eros" loading="lazy" /></figure>
+<hr/>
+<h2>6. <a href="https://leolist.cc/" target="_blank" rel="noreferrer">Leolist</a></h2>
+<p><strong>Workers ranging from: approx. $300 - $1100 per hour</strong></p>
+<p><strong>Pros:</strong></p>
+<ul><li>Ability to search by price and location</li><li>Is one of the oldest and most well-known platforms in Canada</li></ul>
+<p><strong>Cons:</strong></p>
+<ul><li>Is expensive for providers to post ads</li><li>Has been reported for having fake ads and scams</li><li>Not run by sex workers</li><li>Hosted behind Cloudflare, who have actively harmed sex workers with the deplatforming of Switter.</li></ul>
+<figure><img src="https://tryst-blog-assets.a4cdn.org/2022/09/leolist--1-.png" alt="Leolist" loading="lazy" /></figure>
+<hr/>
+<h2>Sites to avoid as an escort or a client</h2>
+<p>Finally we come to the worst of the worst. Below is a list of sites which have been reported by the community for either straight up scamming people, having many fake ads or using bots to drive revenue to their platform. We recommend you do your homework before engaging these sites and reach out to your peers!</p>
+<h2>Doublelist</h2>
+<p>Does not allow sex workers on the platform. Is reported to be full of fake ads and scammers.</p>
+<h2>Bedpage</h2>
+<p>Reported to have fake ads and low traffic.</p>
+<h2>Yesbackpage / ibackpage / probackpage / backpage.li</h2>
+<p>Backpagecredits has a new website, YesBackpage. They were reported to be notorious for scamming and offending escorts and posting fake ads, seems things haven't changed.</p>
+<h2>Adult Friend Finder</h2>
+<p>Adult Friend Finder is in a similar boat to Bedpage. Known for fake ads and the use of bots.</p>
+<h2>For more in depth reviews of each platform plus more:</h2>
+<p><strong>More alternatives and reviews:</strong></p>
+<ul>
+  <li><a href="https://spicedupaffairs.com/backpage-alternatives/" target="_blank" rel="noreferrer">https://spicedupaffairs.com/backpage-alternatives/</a></li>
+  <li><a href="https://thevalleyscottblog.com/website-reviews/" target="_blank" rel="noreferrer">https://thevalleyscottblog.com/website-reviews/</a></li>
+  <li><a href="https://pleasure-seeker.com/best-hookup-sites/sites-like-backpage/" target="_blank" rel="noreferrer">https://pleasure-seeker.com/best-hookup-sites/sites-like-backpage/</a></li>
+  <li><a href="https://www.mssiennacharles.com/blog/backpage-is-dead-need-help" target="_blank" rel="noreferrer">https://www.mssiennacharles.com/blog/backpage-is-dead-need-help</a></li>
+</ul>
+<p><strong>Resources</strong>:</p>
+<ul>
+  <li><a href="https://oldprosonline.org/" target="_blank" rel="noreferrer">Old Pros Online</a></li>
+  <li><a href="https://decriminalizesex.work/" target="_blank" rel="noreferrer">Decriminalize Sex Work</a></li>
+  <li><a href="https://www.satisfactionproject.com/" target="_blank" rel="noreferrer">The Satisfaction Project</a></li>
+</ul>
+<p><strong>Update:</strong> On June 19th 2020, Backpage alternative Cityxguide was also seized by the Department of Homeland Security, along with it's affiliate sites. As both are so similar in their functionality, the above list is full of great alternatives to Cityxguide as well as Backpage.</p>
+    `.trim(),
+  },
+  'sex-work-resources': {
+    title: 'Sex Worker Resources',
+    heroImage: 'https://tryst-blog-assets.a4cdn.org/2020/08/Screen-Shot-2020-08-05-at-12.20.57-pm.png',
+    bodyHtml: `
+<p>We strongly believe that having the ability to make decisions about our bodies and sexual lives is a fundamental human right. It has been around for as long as human society has existed. But alongside sex work, even in our modern world, is a deep tradition of oppression.</p>
+<p>At Tryst, we believe strongly that sex workers deserve safety and protection, that sex work itself needs to be decriminalised and that sex workers need strong representation in spheres of power. We also recognise that LGBTIQA+ communities, disabled communities and communities of colour are disproportionately represented in vulnerable sex work arenas. It is absolutely vital, that as a business for and by sex workers, that we participate in the fight to keep sex workers safe.</p>
+<p>We've put together this resource section on Tryst, to help shine light on important organisations who are on the front line in the fight for sex workers rights. We hope this will lead to further solidarity between sex workers and the public.</p>
+<ul>
+  <li><a href="#sex-worker-advocacy-groups"><strong>Sex Worker Advocacy Groups</strong></a></li>
+  <li><a href="#the-censorship-and-surveillance-of-sex-workers"><strong>The censorship and surveillance of Sex Workers</strong></a></li>
+  <li><a href="#banking-discrimination-against-sex-workers"><strong>Banking discrimination against Sex Workers</strong></a></li>
+  <li><a href="#sex-work-and-lgbtqi-rights"><strong>Sex work and LGBTQIA+ rights</strong></a></li>
+  <li><a href="#sex-work-and-black-liberation"><strong>Sex work and Black Liberation</strong></a></li>
+  <li><a href="#sex-work-and-disability-rights"><strong>Sex work and Disability Rights</strong></a></li>
+  <li><a href="#sex-work-and-migration"><strong>Sex work and Migration</strong></a></li>
+  <li><a href="#sex-work-and-parenthood"><strong>Sex Work and Parenthood</strong></a></li>
+  <li><a href="#sex-work-and-feminism"><strong>Sex Work and Feminism</strong></a></li>
+  <li><a href="#sex-work-and-labour-trafficking-in-the-sex-industry"><strong>Sex Work and Labour trafficking in the sex industry</strong></a></li>
+  <li><a href="#sex-work-and-labour-rights"><strong>Sex Work and Labour rights</strong></a></li>
+  <li><a href="#books-on-sex-work"><strong>Books on Sex Work</strong></a></li>
+  <li><a href="#websites-and-digital-magazines-on-sex-work"><strong>Websites and digital magazines on Sex Work</strong></a></li>
+  <li><a href="#podcasts-on-sex-work"><strong>Podcasts on Sex Work</strong></a></li>
+  <li><a href="#how-to-help-sex-workers"><strong>How to help sex workers</strong></a></li>
+  <li><a href="#sex-positive-csa-and-anti-trafficking-organisations"><strong>Sex positive CSA and anti trafficking Organisations</strong></a></li>
+  <li><a href="#books-on-human-trafficking"><strong>Books on Human Trafficking</strong></a></li>
+  <li><a href="#podcasts-on-human-trafficking"><strong>Podcasts on Human Trafficking</strong></a></li>
+  <li><a href="#sex-worker-calendar-days"><strong>Sex Worker Calendar Days</strong></a></li>
+  <li><a href="#resources-for-sex-workers"><strong>Resources for sex workers</strong></a></li>
+  <li><a href="#resources-for-clients"><strong>Resources for clients</strong></a></li>
+  <li><a href="/blog/tag/client-resources/"><strong>Client Guide</strong></a></li>
+</ul>
+
+<h2 id="sex-worker-advocacy-groups">Sex Worker Advocacy Groups</h2>
+<p>The below are organisations dedicated to fighting for the rights of sex workers. We encourage you to share content from these organisations, donate and support them with whatever resources you can.</p>
+<p>If we have missed any sex worker advocacy groups that you think belong on this list, please <a href="https://app.tryst.link/support/new" target="_blank" rel="noreferrer">get in touch with us and let us know</a>.</p>
+
+<h2 id="globally">Globally</h2>
+<ul>
+  <li><a href="https://twitter.com/globalsexwork" target="_blank" rel="noreferrer"><strong>NSWP</strong></a> - The Global Network of Sex Work Projects amplifies the voices of sex workers globally, promoting health and human rights.</li>
+  <li><a href="https://www.redumbrellafund.org/" target="_blank" rel="noreferrer"><strong>Red Umbrella Fund</strong></a> - The Red Umbrella Fund is the first global fund guided by and for sex workers.</li>
+</ul>
+
+<h2 id="united-states">United States</h2>
+<ul>
+  <li><a href="https://twitter.com/swopusa" target="_blank" rel="noreferrer"><strong>SWOP USA</strong></a> - National social justice network dedicated to fundamental human rights of sex workers focused on ending violence &amp; stigma</li>
+  <li><a href="https://apagunion.com/join-apag/" target="_blank" rel="noreferrer"><strong>APAG (Adult Performance Artists Guild)</strong></a> - The goal of the APAG is to earn employee rights, set performer responsibilities, negotiate fair practices and fair wages, and help performers provide themselves with a better future.</li>
+  <li><a href="http://swopbaltimore.weebly.com/" target="_blank" rel="noreferrer"><strong>SWOP Baltimore</strong></a> - Sex Worker Outreach Project's Baltimore chapter. Providing support, resources, &amp; community to sex workers.</li>
+  <li><a href="https://twitter.com/swopbehindbars" target="_blank" rel="noreferrer"><strong>SWOP Behind Bars</strong></a> - SWOP Behind Bars provides incarcerated sex workers with resources to create community links from the inside out!</li>
+  <li><a href="https://twitter.com/SWOPTampa" target="_blank" rel="noreferrer"><strong>SWOP Tampa Bay</strong></a> - Harm Reduction, Education, Advocacy, Solidarity and Community For SW &amp; Allies by SW &amp; Allies</li>
+  <li><a href="https://twitter.com/SWOPHawaii" target="_blank" rel="noreferrer"><strong>SWOP Hawaii</strong></a> - Sex Workers Outreach Project for Hawaii. We are a peer to peer organisation led by current and former sex workers for sex workers in Hawaii</li>
+  <li><a href="https://twitter.com/PghSWOP" target="_blank" rel="noreferrer"><strong>SWOP Pittsburgh</strong></a> - SWOP is a social justice network focusing on ending the violence and stigma associated with sex work through education and advocacy.</li>
+  <li><a href="https://twitter.com/SWOPKentucky" target="_blank" rel="noreferrer"><strong>SWOP Kentucky</strong></a> - Sex Workers Outreach Project for Kentucky</li>
+  <li><a href="https://twitter.com/SWOPBROOKLYN" target="_blank" rel="noreferrer"><strong>SWOP Brooklyn</strong></a> - SWOP chapter providing outreach, community education &amp; peer support!</li>
+  <li><a href="https://twitter.com/PocSwop" target="_blank" rel="noreferrer"><strong>POC SWOP</strong></a> - Black-lead, Seattle-based chapter of the Sex Workers Outreach Project dedicated to POC voices and harm reduction in the sex trade.</li>
+  <li><a href="https://twitter.com/StLouisSWOP" target="_blank" rel="noreferrer"><strong>SWOP St Louis</strong></a> - St. Louis Chapter of SWOPUSA</li>
+  <li><a href="https://twitter.com/swopatx" target="_blank" rel="noreferrer"><strong>SWOP Austin Texas</strong></a> - Austin Texas autonomous chapter of the Sex Workers Outreach Project</li>
+  <li><a href="https://twitter.com/MassSWAN" target="_blank" rel="noreferrer"><strong>Mass SWAN Boston</strong></a> - The Massachusetts Sex Worker Ally Network is a Boston-based activist group advocating for safety, dignity, and self-determination for all sex workers</li>
+  <li><a href="https://www.swopmpls.com/about-1" target="_blank" rel="noreferrer"><strong>SWOP Minneapolis</strong></a> - The Minneapolis chapter of SWOP</li>
+  <li><a href="https://twitter.com/Coyoteri" target="_blank" rel="noreferrer"><strong>COYOTE RI</strong></a> - Coyote RI (Call Off Your Old Tired Ethics) provides counselling and legal referrals for sex workers, and assistance in leaving sex work for different careers.</li>
+  <li><a href="https://twitter.com/SwopSacramento" target="_blank" rel="noreferrer"><strong>SWOP Sacramento</strong></a> - Sex Workers Outreach Project Sacramento is social justice network dedicated to upholding the civil, labor and human rights of sexworkers and their communities</li>
+  <li><a href="https://twitter.com/SWOPOrlando" target="_blank" rel="noreferrer"><strong>SWOP Orlando</strong></a> - SWOP ORLANDO seeks to protect the health and safety of folk in the sex trade</li>
+  <li><a href="https://twitter.com/SWOPDetroit" target="_blank" rel="noreferrer"><strong>SWOP Detroit</strong></a> - Peer lead support &amp; camaraderie focus in the Detroit area.</li>
+  <li><a href="https://twitter.com/SwopLosAngeles" target="_blank" rel="noreferrer"><strong>SWOP Los Angeles</strong></a> - Los Angeles chapter of the Sex Workers' Outreach Project SWOP USA | Dedicated to empowering those in the sex trade and ending stigma and violence</li>
+  <li><a href="https://sacramentoswop.com/" target="_blank" rel="noreferrer"><strong>SWOP Sacremento</strong></a> - The Sex Workers Outreach Project- Sacramento is a California State social justice network dedicated to reducing harm, improving healthcare, and upholding both civil and human rights of sex workers and their communities.</li>
+  <li><a href="https://twitter.com/SWOP_MI" target="_blank" rel="noreferrer"><strong>SWOP Michigan</strong></a> - SWOP MI focuses on safety, dignity, &amp; diversity of Sex Workers. Peer lead support &amp; camaraderie</li>
+  <li><a href="https://www.swopchi.org/" target="_blank" rel="noreferrer"><strong>SWOP Chicago</strong></a> - Sex Workers Outreach Project Chicago is a grassroots organisation dedicated to improving the lives of current and former sex workers in the Chicago area, on and off of the job.</li>
+  <li><a href="https://pocswop.swopusa.org/" target="_blank" rel="noreferrer"><strong>POC SWOP</strong></a> - POC SWOP's main focus at the moment is direct outreach to street-based sex workers via Green Light Project.</li>
+  <li><a href="https://www.blacksexworkercollective.org/" target="_blank" rel="noreferrer"><strong>The Black Sex Workers Collective</strong></a> - Black Sex Workers Uniting to provide financial &amp; emotional support &amp; training for under-served groups of sex workers &amp; the LGBTQI community</li>
+  <li><a href="https://swp.urbanjustice.org/" target="_blank" rel="noreferrer"><strong>Urban Justice Centre</strong></a> - UJC's Sex workers project engages in legal services, advocacy, education, media, and organizing to build a movement to protect the human rights of sex workers.</li>
+  <li><a href="https://www.mightycause.com/organization/Point-Defiance-Aids-Project" target="_blank" rel="noreferrer"><strong>Project Safe</strong></a> - Project SAFE is a grassroots, direct-service and peer-based advocacy organization of: women, non-binary, gender non-conforming, and trans people in Philadelphia's sex trade.</li>
+  <li><a href="https://twitter.com/safephila" target="_blank" rel="noreferrer"><strong>SAFE Philadelphia</strong></a> - SAFE believes in every woman and gnc persons' right to health and well-being as well as in their competency to protect and help herself and their community.</li>
+  <li><a href="https://twitter.com/BAWSupport" target="_blank" rel="noreferrer"><strong>Bay Area Workers Support</strong></a> - Advocating for the health, safety &amp; livelihoods of Bay SWers through direct support &amp; community organizing.</li>
+  <li><a href="https://twitter.com/DecrimNowDC" target="_blank" rel="noreferrer"><strong>Decrim Now DC</strong></a> - A collective of Black + brown sex workers, organizers + allies building safety for people in the sex trades in DC</li>
+  <li><a href="https://twitter.com/DesireeAlliance" target="_blank" rel="noreferrer"><strong>Desiree Alliance</strong></a> - Social justice org of current &amp; former sex workers in coalition w/ national &amp; global allies working for human, labor &amp; civil rights for all sex workers</li>
+  <li><a href="https://www.redcanarysong.net/" target="_blank" rel="noreferrer"><strong>Red Canary Song</strong></a> - Grassroots collective of Asian sex workers — for migrant justice. Labor rights not police raids.</li>
+  <li><a href="https://twitter.com/UJCSexWorkers" target="_blank" rel="noreferrer"><strong>Sex Workers Project</strong></a> - SWP provides direct legal &amp; social services to sex workers &amp; survivors of human trafficking, advocating for safety &amp; rights.</li>
+  <li><a href="https://twitter.com/SWWACwpg" target="_blank" rel="noreferrer"><strong>SWWAC</strong></a> - A coalition of Winnipeg-based sex workers, activists, researchers and health professionals promoting the human and labour rights of sex workers.</li>
+  <li><a href="https://swaidvegas.org/" target="_blank" rel="noreferrer"><strong>SWAID Las Vegas</strong></a> - SW Mutual Aid Vegas is a fund created by sex workers for use by sex workers. Their goal is to quickly, efficiently and privately give out financial aid, contraceptives, harm reduction supplies and other materials to our community without significant wait times or other barriers that harm the most marginalised members of the sex working community.</li>
+  <li><a href="https://www.mollyhouseproject.org/" target="_blank" rel="noreferrer"><strong>Molly House Project</strong></a> is a community of bois, men, and trans folk changing the way we talk masc* people in the sex trade.</li>
+  <li><a href="https://wistlewomen.org/" target="_blank" rel="noreferrer"><strong>Wistle Women</strong></a> - Wistle Women are a non profit organisation offering free, 1:1 online english lessons to migrant sex workers.</li>
+</ul>
+
+<h2 id="canada">Canada</h2>
+<ul>
+  <li><a href="https://twitter.com/MaggiesToronto" target="_blank" rel="noreferrer"><strong>Maggie's Toronto SWAP</strong></a> - Maggies Toronto is one of Canada's oldest by &amp; for sex workers rights orgs advocating for our right to live &amp; work with safety + dignity since 1986!</li>
+  <li><a href="https://twitter.com/POWER_Ottawa" target="_blank" rel="noreferrer"><strong>Power Ottawa</strong></a> - Prostitutes of Ottawa-Gatineau Work, Educate &amp; Resist is a volunteer-run organization working for sex worker human and labour rights.</li>
+  <li><a href="https://www.swanvancouver.ca/" target="_blank" rel="noreferrer"><strong>SWAN Vancouver</strong></a> - Promoting the health, rights &amp; safety of im/migrant women engaged in sex work, through front-line service &amp; systemic advocacy.</li>
+  <li><a href="https://www.safersexwork.ca/" target="_blank" rel="noreferrer"><strong>Peers Victoria</strong></a> - Peers was founded in 1995 by sex workers and community supporters. We support and empower sex workers and strive to engender pride and strength.</li>
+  <li><a href="https://www.projet-lune.org/" target="_blank" rel="noreferrer"><strong>Projet L.U.N.E</strong></a> - Project L.U.N.E. is a group of membership, recognition and defense of social rights "by and for" sex workers.</li>
+  <li><a href="https://sjwomenscentre.ca/programs/shop/" target="_blank" rel="noreferrer"><strong>SHOP</strong></a> - Safe Harbour Outreach Project exists to advocate for the human rights of sex workers in NL through front line services, supports and supplies.</li>
+  <li><a href="https://twitter.com/PaceSociety" target="_blank" rel="noreferrer"><strong>PACE</strong></a> - Peer-driven organization providing harm reduction front-line support services by, with, &amp; for SexWork-ers since 1994.</li>
+  <li><a href="https://twitter.com/shiftcalgary" target="_blank" rel="noreferrer"><strong>ShiftCalgary</strong></a> - Shift is a harm reduction and rights based support service for adults currently or formerly working in the sex industry.</li>
+  <li><a href="https://swanwaterloo.ca/" target="_blank" rel="noreferrer"><strong>SWAN Waterloo</strong></a> - The Sex Workers Action Network of Waterloo Region (SWAN) is a group committed to recognizing and honouring individuals working in sex work in Waterloo Region.</li>
+  <li><a href="https://chezstella.org/en/home/" target="_blank" rel="noreferrer"><strong>Stella Montreal</strong></a> - Stella, Maimie's friend, by and for sex workers. For decriminalization and to work in health, safety and with dignity</li>
+</ul>
+
+<h2 id="australia">Australia</h2>
+<ul>
+  <li><a href="https://twitter.com/scarletalliance" target="_blank" rel="noreferrer"><strong>Scarlet Alliance</strong></a> - Scarlet Alliance, Australian Sex Workers Association is the national peak org representing sex workers &amp; sex worker orgs. Formed in 1989.</li>
+  <li><a href="https://twitter.com/vixenworkers" target="_blank" rel="noreferrer"><strong>Vixen Collective</strong></a> - Victoria's Peer Only Sex Worker Organisation</li>
+  <li><a href="https://mobile.twitter.com/decolonisesw" target="_blank" rel="noreferrer"><strong>Decolonise Sex Work</strong></a> - Decolonise &amp; Destigmatize Indigenous Sex Work in Australia. Changing the way we view our Sex Working Mob.</li>
+  <li><a href="https://twitter.com/MagentaWA" target="_blank" rel="noreferrer"><strong>Magenta WA</strong></a> - Magenta provide services to support and promote the health and safety of people involved in the sex industry in West Australia</li>
+  <li><a href="https://twitter.com/SWEAR_WA" target="_blank" rel="noreferrer"><strong>Swear WA</strong></a> - Sex Work; Education, Advocacy &amp; Rights WA</li>
+  <li><a href="https://twitter.com/TouchingBaseInc" target="_blank" rel="noreferrer"><strong>Touching Base</strong></a> - Touching Base developed out of the need to assist people with disability and sex workers to connect with each other.</li>
+  <li><a href="https://twitter.com/the_debbys" target="_blank" rel="noreferrer"><strong>Debbie Doesn't Do It For Free</strong></a> - Sex-Worker Arts &amp; Performance Collective</li>
+  <li><a href="https://twitter.com/Eros_Assoc" target="_blank" rel="noreferrer"><strong>Eros Association</strong></a> - The Eros Association is Australia's industry association for 'adults-only' retail, wholesale, media and entertainment.</li>
+  <li><a href="https://twitter.com/SWOPmale" target="_blank" rel="noreferrer"><strong>SWOP Male</strong></a> - Male Project of Sex Workers Outreach Project Sexual health info &amp; support for male sex workers in NSW</li>
+  <li><a href="https://twitter.com/sexindustrynetw" target="_blank" rel="noreferrer"><strong>SIN</strong></a> - SIN - is a peer based organisation run by sex workers for sex workers. Promoting the health, rights and well being of SA sex workers</li>
+  <li><a href="https://twitter.com/SWOPnsw" target="_blank" rel="noreferrer"><strong>SWOP NSW</strong></a> - SWOP provides sexual health information &amp; support to people who engage in sex work in NSW.</li>
+  <li><a href="https://twitter.com/SWOP_ACT" target="_blank" rel="noreferrer"><strong>SWOP ACT</strong></a> - SWOP is a peer-based community organisation whose primary purpose is the prevention of HIV and other STIs through education, referral and support.</li>
+  <li><a href="https://x.com/respectqld" target="_blank" rel="noreferrer"><strong>Respect Inc QLD</strong></a> - Queensland Sex Worker Organisation by and for sex workers</li>
+</ul>
+
+<h2 id="new-zealand">New Zealand</h2>
+<ul>
+  <li><a href="https://www.nzpc.org.nz/" target="_blank" rel="noreferrer"><strong>New Zealand Prostitutes' Collective</strong></a> - NZPC is a grass roots not for profit organisation. We provide information and services for people who are doing sex work or thinking about doing sex work.</li>
+</ul>
+
+<h2 id="europe">Europe</h2>
+<ul>
+  <li><a href="https://twitter.com/hydra_berlin" target="_blank" rel="noreferrer"><strong>Hydra Berlin</strong></a> - Advice center &amp; meeting point for sex workers in Berlin</li>
+  <li><a href="https://twitter.com/sexworkeurope" target="_blank" rel="noreferrer"><strong>ICRSE</strong></a> - ICRSE, International Committee on the Rights of SexWorkers in Europe.</li>
+  <li><a href="https://twitter.com/STRASS_Syndicat" target="_blank" rel="noreferrer"><strong>STRASS</strong></a> - Sex workers' trade union in France.</li>
+  <li><a href="https://twitter.com/SWAN_Network" target="_blank" rel="noreferrer"><strong>SWAN</strong></a> - The Sex Workers Rights Advocacy Network (SWAN) is a network of civil society organizations and sex worker groups in Central and Eastern Europe and Central Asia</li>
+  <li><a href="https://twitter.com/PROUDnl" target="_blank" rel="noreferrer"><strong>PROUD Netherlands</strong></a> - Interest group for and by sex workers</li>
+  <li><a href="https://twitter.com/SWAIIreland" target="_blank" rel="noreferrer"><strong>SWAI Ireland</strong></a> - SWAI promotes the human rights, equality &amp; participation of sex workers</li>
+  <li><a href="https://twitter.com/fuckforbundet" target="_blank" rel="noreferrer"><strong>Fuckforbundet</strong></a> - Community for sex workers in Sweden, fighting for Rights Not Rescue</li>
+  <li><a href="https://twitter.com/ScotPep" target="_blank" rel="noreferrer"><strong>SCOT Pep</strong></a> - Sex worker-led charity fighting to defend &amp; extend the human rights and labour rights of sex workers in Scotland.</li>
+  <li><a href="https://twitter.com/RoseAlliance" target="_blank" rel="noreferrer"><strong>Rose Alliance</strong></a> - Fighting against stigma and for the rights to work, health and safety for sex workers in Sweden and worldwide.</li>
+  <li><a href="https://swpkontakt.org/" target="_blank" rel="noreferrer"><strong>Sex Work Polska</strong></a> - Coalition for the rights of employees and sex workers in Poland</li>
+</ul>
+
+<h2 id="united-kingdom">United Kingdom</h2>
+<ul>
+  <li><a href="https://twitter.com/SexWorkHive" target="_blank" rel="noreferrer"><strong>SWARM</strong></a> - SWARM is a grassroots sex worker-led collective fighting criminalisation, supporting sex workers, &amp; engaging in solidarity across issues of justice</li>
+  <li><a href="https://twitter.com/ProstitutesColl" target="_blank" rel="noreferrer"><strong>Prostitutes Collective</strong></a> - Since 1975 the English Collective of Prostitutes has been campaigning for decriminalisation and safety for sex workers</li>
+  <li><a href="https://twitter.com/POWNotts" target="_blank" rel="noreferrer"><strong>POWNotts</strong></a> - Providing services and support to sex workers and those affected by sex work in Nottingham</li>
+  <li><a href="http://www.scot-pep.org.uk/" target="_blank" rel="noreferrer"><strong>SCOT PEP</strong></a> - SCOT-PEP is a registered charity dedicated to the promotion of sex workers' rights, safety, and health.</li>
+  <li><a href="https://linktr.ee/POWNOTTS" target="_blank" rel="noreferrer"><strong>POW Nottingham</strong></a> - Services and support to sex workers and those affected by sex work in Nottingham.</li>
+</ul>
+
+<h2 id="asia">Asia</h2>
+<ul>
+  <li><a href="https://www.apnsw.info/background" target="_blank" rel="noreferrer"><strong>APNSW</strong></a> - Asia Pacific Network of Sex Workers works with sex workers across Asia Pacific promoting health and human rights.</li>
+  <li><a href="https://www.facebook.com/PhilippineSexWorkersCollective/" target="_blank" rel="noreferrer"><strong>Philippine Sex Worker Collective</strong></a> - An alliance of sex workers who are determined to fight against all odds for their human rights</li>
+</ul>
+
+<h2 id="central-and-south-america">Central and South America</h2>
+<ul>
+  <li><a href="http://www.redtrasex.org/" target="_blank" rel="noreferrer"><strong>RedTraSex LAC</strong></a> - Network of Sex Workers of Latin America and the Caribbean.</li>
+  <li><a href="https://plaperts.nswp.org/" target="_blank" rel="noreferrer"><strong>PLAPERTS</strong></a> - Developing leadership and advocacy for the defense and promotion of our human rights as sex workers (TS), women, men and transgender people, including people living with HIV, migrants and drug users</li>
+  <li><a href="https://twitter.com/fundacionmargen" target="_blank" rel="noreferrer"><strong>Fundación Margen</strong></a> - Fundación Margen enables training and self-care processes, building an organization for Chilean and migrant sex workers.</li>
+  <li><a href="https://twitter.com/brigadaelisa" target="_blank" rel="noreferrer"><strong>Brigada Callejera de Apoyo a la Mujer Elisa Mtz AC</strong></a> - fighting against human trafficking for 30 years and defend labor rights of sex workers</li>
+</ul>
+
+<h3 id="the-censorship-and-surveillance-of-sex-workers">The Censorship and surveillance of Sex Workers</h3>
+<ul>
+  <li><a href="https://www.xbiz.com/p/censorship" target="_blank" rel="noreferrer">The Censorship of Sex Workers Online</a> - Gustavo Turner</li>
+  <li><a href="https://dailycaller.com/2022/03/09/porn-star-cheri-deville-discusses-credit-card-censorship/" target="_blank" rel="noreferrer">'I Tried To Use A Carrot-Shaped Dildo': Porn Star Cherie DeVille Talks About Credit Card Censorship</a> - Brianna Lyman</li>
+  <li><a href="https://www.them.us/story/anti-lgbtq-group-onlyfans-porn-ban" target="_blank" rel="noreferrer">Blame is Anti LGTQ group for Only Fans' Ban on Porn</a> - Molly Spraygren</li>
+  <li><a href="https://unicornriot.ninja/2018/sex-work-after-sesta-fosta-a-discussion-with-maggie-mayhem-at-def-con/" target="_blank" rel="noreferrer">Sex work after FOSTA/SESTA: A discussion with Maggie Mayhem</a></li>
+  <li><a href="https://www.xbiz.com/news/251170/why-is-liberal-paper-the-guardian-publishing-porn-is-human-trafficking-propaganda" target="_blank" rel="noreferrer">Why Is Liberal Paper The Guardian Publishing 'Porn Is Human Trafficking' Propaganda?</a> - Gustavo Turner</li>
+  <li><a href="https://observer.com/2019/11/sex-workers-mass-surveillance-big-tech/" target="_blank" rel="noreferrer">Sex Workers Are at the Forefront of the Fight Against Mass Surveillance and Big Tech</a> - Erin Taylor</li>
+  <li><a href="https://www.engadget.com/2019-05-31-sex-lies-and-surveillance-fosta-privacy.html" target="_blank" rel="noreferrer">Sex, lies, and surveillance: Something's wrong with the war on sex trafficking</a> - Violet Blue</li>
+  <li><a href="https://www.thenation.com/article/society/only-fans-sex-work/" target="_blank" rel="noreferrer">When Sex Workers Speak, Who Listens?</a> - Emily Coombes</li>
+  <li><a href="https://mrhands.substack.com/p/onlyfans-shows-that-adult-games-could" target="_blank" rel="noreferrer">OnlyFans shows that adult games could be next</a> - Mr Hands</li>
+  <li><a href="https://www.theverge.com/2018/5/16/17360458/anti-sex-trafficking-law-fosta-sex-work-education-oschool" target="_blank" rel="noreferrer">Anti-Sex Trafficking Law FOSTA Is Hurting Online Sex Educators, Too</a> - Garrett Beard</li>
+  <li><a href="https://hackinghustling.org/wp-content/uploads/2020/01/HackingHustling-Erased.pdf" target="_blank" rel="noreferrer">Erased: The Impact of FOSTA/SESTA</a> - Hacking and Hustling</li>
+  <li><a href="https://www.vice.com/en/article/wxqy4z/petition-shut-down-pornhub-trafficking-hub-earn-it" target="_blank" rel="noreferrer">How a Petition to Shut Down Pornhub Got Two Million Signatures</a> - Samantha Cole</li>
+  <li><a href="https://reason.com/2019/08/26/secret-memos-show-the-government-has-been-lying-about-backpage/" target="_blank" rel="noreferrer">Secret Memos Show the Government Has Been Lying About Backpage All Along</a> - Elizabeth Nolan Brown</li>
+  <li><a href="https://www.youtube.com/watch?v=lp7SdRyLaLw" target="_blank" rel="noreferrer">Religion and Banks: How the New War on Porn Tries to Defund Sex Workers</a> - Holly Randall Unfiltered</li>
+</ul>
+
+<h3 id="banking-discrimination-against-sex-workers">Banking discrimination against Sex Workers</h3>
+<ul>
+  <li><a href="https://www.aclu.org/news/lgbtq-rights/paypal-and-venmo-are-shutting-out-sex-workers-putting-lives-and-livelihoods-at-risk/" target="_blank" rel="noreferrer">PayPal and Venmo are Shutting Out Sex Workers, Putting Lives and Livelihoods at Risk</a> - LaLa B Holston-Zannell</li>
+  <li><a href="https://www.acceptancematters.org/" target="_blank" rel="noreferrer">Sex Work and Banking Discrimination #AcceptanceMatters</a></li>
+  <li><a href="https://www.wired.com/2015/07/credit-card-firms-just-put-sex-workers-like-risk/" target="_blank" rel="noreferrer">Credit Card Firms Just Put Sex Workers Like Me at More Risk</a> - Sioxsie Q James</li>
+  <li><a href="https://www.xbiz.com/news/256588/the-new-war-on-porn-how-moral-crusaders-mainstream-media-and-politicians-are-gunning-for-xxx" target="_blank" rel="noreferrer">The New War on Porn: How Moral Crusaders, Mainstream Media and Politicians Are Gunning for XXX</a> - Gustavo Turner</li>
+  <li><a href="https://www.thedailybeast.com/the-banks-war-on-porn" target="_blank" rel="noreferrer">The Banks War on Porn</a> - Richard Abowitz and Marlow Stern</li>
+  <li><a href="https://www.eff.org/deeplinks/2020/12/visa-and-mastercard-are-trying-dictate-what-you-can-watch-pornhub" target="_blank" rel="noreferrer">Visa and Mastercard are Trying to Dictate What You Can Watch on Pornhub</a> - EFF</li>
+  <li><a href="https://montreal.ctvnews.ca/independent-creators-say-they-stand-to-lose-the-most-from-credit-card-crackdown-on-pornhub-1.5240517" target="_blank" rel="noreferrer">Independent creators say they stand to lose the most from credit card crackdown on Pornhub</a> - Adam Kovac</li>
+  <li><a href="https://www.fightforthefuture.org/news/2021-10-08-hey-mastercard-if-acceptancematters-then-stop-putting-sex-workers-and-online-human-rights-in-danger/" target="_blank" rel="noreferrer">Hey MasterCard, if #AcceptanceMatters then stop putting sex workers and online human rights in danger.</a> - Fight for the Future</li>
+</ul>
+
+<h3 id="sex-work-and-lgbtqi-rights">Sex work and LGBTQI+ rights</h3>
+<ul>
+  <li><a href="https://time.com/5604224/stonewall-lgbt-sex-worker-history/" target="_blank" rel="noreferrer">Sex Workers Are an Important Part of the Stonewall Story, But Their Role Has Been Forgotten</a> - S. Stern</li>
+  <li><a href="https://transgenderlawcenter.org/trans-agenda-freedom-thrive" target="_blank" rel="noreferrer">Freedom to Thrive</a> - Transgender Law Center</li>
+  <li><a href="https://www.advocate.com/commentary/2015/07/15/op-ed-how-lgbt-liberation-connects-oldest-profession" target="_blank" rel="noreferrer">How LGBT Liberation Connects to the Oldest Profession</a> - Diane Anderson-Minshall</li>
+  <li><a href="https://titsandsass.com/how-sex-work-got-us-this-far-in-gay-liberation/" target="_blank" rel="noreferrer">How Sex Work Got Us This Far In Gay Liberation</a> - Titts and Sass</li>
+  <li><a href="https://junkee.com/queer-safety-online/324367" target="_blank" rel="noreferrer">Queer Online Spaces Are Being Threatened By The Government's Internet Regulation</a> - Junkee</li>
+  <li><a href="https://www.them.us/story/only-fans-porn-ban-lgbtq" target="_blank" rel="noreferrer">OnlyFans' Ban on Sexually Explicit Content Will Hurt Queer and Trans Sex Workers Most</a> - Samantha Riedel</li>
+  <li><a href="https://www.nbcnews.com/think/opinion/ebay-onlyfans-trump-s-anti-sex-internet-crusade-silencing-lgbtq-ncna1278927" target="_blank" rel="noreferrer">From eBay to OnlyFans, Trump's anti-sex internet crusade is silencing LGBTQ culture</a> - Mary Emily O'Hara</li>
+  <li><a href="https://transequality.org/sites/default/files/Meaningful%20Work-Full%20Report_FINAL_3.pdf" target="_blank" rel="noreferrer">Meaningful Work: Transgender Experiences in the Sex Trade</a></li>
+  <li><a href="https://slate.com/human-interest/2018/02/decriminalizing-prostitution-is-central-to-transgender-rights.html" target="_blank" rel="noreferrer">Decriminalizing Prostitution Is Central to Transgender Rights</a> - Evan Urquhart</li>
+  <li><a href="https://survivorsagainstsesta.org/lgbtq/" target="_blank" rel="noreferrer">Sex Work is an LGBTQIA+ Issue</a> - Survivors Against SESTA</li>
+  <li><a href="https://www.bloomberg.com/news/articles/2015-02-25/a-groundbreaking-new-study-reveals-how-lgbtq-teens-engage-in-survival-sex" target="_blank" rel="noreferrer">When Sex Means Survival for LGBTQ Teens</a> - Shauna Miller</li>
+  <li><a href="https://www.thetaskforce.org/national-lgbtq-task-force-calls-for-decriminalization-of-sex-work/" target="_blank" rel="noreferrer">National LGBT Taskforce Calls for the Decriminalisation of Sex Work</a></li>
+  <li><a href="https://www.them.us/story/fosta-sesta-silencing-queer-comics" target="_blank" rel="noreferrer">How Queer Adult Comic Artists Are Being Silenced By FOSTA-SESTA</a> - Matt Baume</li>
+  <li><a href="https://archermagazine.com.au/2018/01/tilly-lawless-making-space/" target="_blank" rel="noreferrer">Tilly Lawless: Making space as a sex worker</a></li>
+</ul>
+
+<h3 id="sex-work-and-black-liberation">Sex work and Black Liberation</h3>
+<ul>
+  <li><a href="https://truthout.org/articles/black-sex-workers-lives-matter-appropriation-of-black-suffering" target="_blank" rel="noreferrer">Black Sex Workers' Lives Matter: Appropriation of Black Suffering</a> - Robyn Maynard</li>
+  <li><a href="https://ccrjustice.org/home/get-involved/tools-resources/podcasts/episode-36-decriminalize-sex-work-freedom-dreams-black" target="_blank" rel="noreferrer">Decriminalize Sex Work - Freedom Dreams of Black Trans Liberation</a> - Center for Constitutional Rights</li>
+  <li><a href="https://www.blackwomenradicals.com/blog-feed/full-decriminalization-is-full-freedom-tamika-spellman-on-belonging-and-towards-black-sex-worker-liberation" target="_blank" rel="noreferrer">Full Decriminalisation is full freedom: Tamika Spellman on Belonging and towards Black Sex Worker liberation</a> - Jaimee A. Swift</li>
+  <li><a href="https://everydayfeminism.com/2017/12/black-sex-workers-lives-matter/" target="_blank" rel="noreferrer">You Can't Say Black Lives Matter and Exclude Black Sex Workers</a> - suprihmbe</li>
+  <li><a href="https://xtramagazine.com/power/decriminalize-sex-work-206843" target="_blank" rel="noreferrer">A revolution led by sex workers</a> - Chanelle Gallant</li>
+  <li><a href="https://www.poz.com/blog/black-sex-workers-history-black-history" target="_blank" rel="noreferrer">Black Sex Workers' History Is Black History</a> - AIDS United</li>
+  <li><a href="https://www.antitraffickingreview.org/index.php/atrjournal/article/view/261/245" target="_blank" rel="noreferrer">Black Suffering for/from Anti-trafficking Advocacy</a> - Lyndsey P. Beutin</li>
+  <li><a href="https://www.history.com/news/white-slave-mann-act-jack-johnson-pardon" target="_blank" rel="noreferrer">The 'White Slavery' Law That Brought Down Jack Johnson is Still in Effect</a> - Erin Blakemore</li>
+  <li><a href="http://hrlr.law.columbia.edu/hrlr/the-roots-of-modern-day-slavery-the-page-act-and-the-mann-act/" target="_blank" rel="noreferrer">The Roots of "Modern Day Slavery": The Page Act and the Mann Act</a> - Lorelei Lee</li>
+  <li><a href="https://www.wearyourvoicemag.com/black-brown-sex-workers/" target="_blank" rel="noreferrer">Black and Brown Sex Workers Keep getting pushed to the margins</a> - Suprihmbé</li>
+</ul>
+
+<h3 id="sex-work-and-disability-rights">Sex work and Disability Rights</h3>
+<ul>
+  <li><a href="https://rootedinrights.org/sex-work-is-a-disability-issue-so-why-doesnt-the-disability-community-recognize-that/" target="_blank" rel="noreferrer">Sex Work is a disability rights issue, so why doesn't the disability community recognise that?</a> - Katie Tastrom</li>
+  <li><a href="https://www.huffpost.com/entry/disabled-sex-worker-destigmatize-sex-work_n_5b16d7a5e4b0734a99382480" target="_blank" rel="noreferrer">I'm A Disabled Sex Worker, And This Is What I Want You To Know</a> - Hayley Jade</li>
+  <li><a href="https://www.okwhatever.org/topics/naughty/disabled-sex" target="_blank" rel="noreferrer">What's Sex Got To Do With Disability Rights?</a> - Jacqueline Gualtieri</li>
+  <li><a href="https://www.disabledwomenireland.org/disabilityisntadirtyword/2021/3/8/kiko-demon-many-disabilities-are-invisble-and-for-those-of-us-with-invisible-disabilities-who-are-also-sex-workers-our-lives-and-the-challenges-we-face-are-doubly-invisible" target="_blank" rel="noreferrer">Nothing about us without us: Disabled Sex Workers in Ireland</a> - Disabled Women Ireland</li>
+  <li><a href="https://rewirenewsgroup.com/article/2018/07/12/disabled-sex-workers-congress-anti-trafficking-legislation-life-threatening/" target="_blank" rel="noreferrer">For Disabled Sex Workers, Congress' Anti-Trafficking Legislation Is Life Threatening</a> - Cyrée Jarelle Johnson</li>
+  <li><a href="https://www.iol.co.za/weekend-argus/lifestyle/sex-work-and-disability-co-exist-0f7aa4cf-f026-4bf4-998c-a0ece6af44c7" target="_blank" rel="noreferrer">Sex work and disability co-exist</a> - Keshia Africa</li>
+  <li><a href="https://www.mamamia.com.au/sex-worker-disability/" target="_blank" rel="noreferrer">We need to talk about sex work... and disability</a> - Rachel Wotton</li>
+  <li><a href="https://www.vice.com/en/article/qjbxav/for-people-with-disabilities-sex-work-is-still-grounded-in-stigma" target="_blank" rel="noreferrer">For People with Disabilities, Sex Work is Still Grounded in Stigma</a> - Julie Fenwick</li>
+  <li><a href="https://www.psychologytoday.com/us/blog/women-who-stray/202203/sex-workers-and-persons-disabilities" target="_blank" rel="noreferrer">Sex Workers and Persons With Disabilities</a> - Dr David J. Ley</li>
+</ul>
+
+<h3 id="sex-work-and-migration">Sex work and Migration</h3>
+<ul>
+  <li><a href="https://static1.squarespace.com/static/5e4835857fcd934d19bd9673/t/5e8902eb7de63058bf1fa6c6/1586037486472/Understanding+Migrant+Sex+workers.pdf" target="_blank" rel="noreferrer">Understanding Migrant Sex Workers</a> - Butterfly</li>
+  <li><a href="https://www.thenation.com/article/activism/red-canary-song-wu-interview/" target="_blank" rel="noreferrer">Migrant Massage Workers Don't Need to Be Rescued</a> - Rosemarie Ho</li>
+  <li><a href="https://www.youtube.com/watch?v=n67lgR2R58k" target="_blank" rel="noreferrer">Alice Snedden's Bad News - Migrant Sex Workers</a></li>
+  <li><a href="https://static1.squarespace.com/static/5e4835857fcd934d19bd9673/t/6052be06b706164bacfc7387/1616035334746/10_Myths_About_Human_Trafficking_in_the_Chinese_Migrant_Community.pdf" target="_blank" rel="noreferrer">10 Myths About Human Trafficking in the Chinese Migrant Community</a> - Red Canary Song</li>
+  <li><a href="https://www.redcanarysong.net/s/Behind-the-rescue.pdf" target="_blank" rel="noreferrer">Behind the Rescue: How Anti-Trafficking Investigations and Policy Harm Migrant Sex Workers</a> - Butterfly Network</li>
+  <li><a href="https://www.lauraagustin.com/" target="_blank" rel="noreferrer">Dr Laura Agustín on Migration, Sex Work, Trafficking and the Rescue Industry</a></li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/rights-not-rescue-migrant-sex-workers/" target="_blank" rel="noreferrer">Rights not rescue for migrant sex workers</a> - Luca Stevenson</li>
+  <li><a href="https://www.theage.com.au/national/victoria/most-migrant-sex-workers-satisfied-with-their-work-australian-institute-of-criminology-20160722-gqb5ww.html" target="_blank" rel="noreferrer">Most migrant sex workers satisfied with their work</a> - Julie Medew</li>
+</ul>
+
+<h3 id="sex-work-and-parenthood">Sex Work and Parenthood</h3>
+<ul>
+  <li><a href="https://inews.co.uk/opinion/comment/universal-credit-sex-work-single-mothers-inquiry-271268" target="_blank" rel="noreferrer">We are Single Mothers and Sex Workers</a> - Niki Adams</li>
+  <li><a href="https://www.elephantjournal.com/2016/03/im-a-sex-worker-and-this-is-what-ill-tell-my-child/" target="_blank" rel="noreferrer">I'm a Sex Worker, and This is What I'll tell my Child</a> - Elle Stanger</li>
+  <li><a href="https://inthesetimes.com/article/presumed-guilty-of-bad-mothering" target="_blank" rel="noreferrer">The Right To Mother and Do Sex Work</a> - Carrie Weisman</li>
+  <li><a href="https://www.businessinsider.com.au/working-in-sex-industry-prepared-be-wife-mother-2019-11" target="_blank" rel="noreferrer">Here's how working in the sex industry prepared me to be a wife and mother</a> - Melissa Petro</li>
+  <li><a href="https://abeautifulperspective.com/2018/01/perspective/" target="_blank" rel="noreferrer">It's time to stop stigmatizing sex worker mothers</a> - Juniper Fitzgerald</li>
+  <li><a href="/blog/but-what-about-the-children-jessie-sage-on-motherhood-and-sex-work/">But what about the children? Jessie Sage on motherhood and sex work</a> - Jessie Sage</li>
+  <li><a href="https://www.refinery29.com/en-gb/2016/11/130296/single-mum-sex-workers-decriminalise-prostitution-campaign" target="_blank" rel="noreferrer">What You Don't Know About Sex Workers</a> - Natalie Gil</li>
+  <li><a href="https://inews.co.uk/opinion/comment/like-mother-sex-worker-91153" target="_blank" rel="noreferrer">What it's like to be a mother and a sex worker</a> - Stella Winter</li>
+  <li><a href="https://www.vice.com/en/article/bj388w/what-its-like-being-a-mom-and-a-sex-worker" target="_blank" rel="noreferrer">What It's Like Being a Mom and a Sex Worker</a> - Juniper Fitzgerald</li>
+</ul>
+
+<h3 id="sex-work-and-feminism">Sex Work and Feminism</h3>
+<ul>
+  <li><a href="https://iai.tv/articles/is-feminism-failing-sex-workers-auid-835" target="_blank" rel="noreferrer">Is Feminism Failing Sex Workers</a> - Niki Adams</li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/the-false-feminism-of-criminalising-sex-workers-clients/" target="_blank" rel="noreferrer">The false feminism of criminalising sex workers' clients</a> - Frankie Miren and Laura Watson</li>
+  <li><a href="https://www.elle.com/life-love/a35459542/lorelei-lee-we-too-sex-work-essays-excerpt/" target="_blank" rel="noreferrer">When She Says Woman, She Doesn't Mean Me</a> - Lorelei Lee</li>
+  <li><a href="https://newrepublic.com/article/155481/liberal-feminism-sex-work-problem" target="_blank" rel="noreferrer">Liberal Feminism Has a Sex Work Problem</a> - Melissa Gira Grant</li>
+  <li><a href="https://www.youtube.com/watch?v=n5Qu6i2EAUY" target="_blank" rel="noreferrer">Sex Work isn't Empowering</a> - Elexus Jionde</li>
+  <li><a href="https://www.mic.com/articles/142879/4-feminist-reasons-why-we-need-to-support-sex-workers" target="_blank" rel="noreferrer">4 Feminist Reasons Why We Need to Support Sex Workers</a> - Leigh Cuen</li>
+  <li><a href="https://theconversation.com/radical-feminists-objection-to-sex-work-is-profoundly-un-feminist-81333" target="_blank" rel="noreferrer">Radical feminists' objection to sex work is profoundly un-feminist</a> - Lauren Rosewarne</li>
+  <li><a href="https://www.iwraw-ap.org/wp-content/uploads/2020/04/FACT-Manifesto-web.pdf" target="_blank" rel="noreferrer">Feminist approaches to Anti Trafficking: A manifesto</a></li>
+  <li><a href="https://www.pivotlegal.org/why_feminism_must_include_the_fight_for_sex_workers_rights" target="_blank" rel="noreferrer">Why feminism must include the fight for sex workers' rights</a> - Kerry Porth</li>
+  <li><a href="https://www.dazeddigital.com/life-culture/article/43616/1/sex-workers-now-have-a-feminist-movement-on-their-side-international-womens-day" target="_blank" rel="noreferrer">Sex workers now have a feminist movement on their side</a> - Stacy Clare</li>
+  <li><a href="https://www.redumbrellafund.org/feminism-supports-sex-workers-rights/" target="_blank" rel="noreferrer">My Feminism Supports Sex Workers' Rights</a> - Rachel Drucker</li>
+  <li><a href="https://www.independent.co.uk/voices/sex-work-ireland-kildare-brothel-new-york-trades-act-a8954151.html" target="_blank" rel="noreferrer">Feminists, if you support the 'Nordic' approach to sex work, you're co-signing the imprisonment of women</a> - Molly Smith</li>
+</ul>
+
+<h3 id="sex-work-and-labour-trafficking-in-the-sex-industry">Sex Work and Labour Trafficking in the sex industry</h3>
+<ul>
+  <li><a href="https://www.youtube.com/watch?v=eauTag4tX5g" target="_blank" rel="noreferrer">What Governments Don't Want You To Know About Modern Slavery</a> - Vice World News</li>
+  <li><a href="https://www.facebook.com/freedomunitedHQ/videos/409211247423823/" target="_blank" rel="noreferrer">Why decriminalizing sex work will help to end trafficking</a> - Freedom United</li>
+  <li><a href="https://www.redpepper.org.uk/criminalising-sex-work-wont-help-trafficked-women/" target="_blank" rel="noreferrer">Criminalising sex work won't help victims of trafficking</a> - Stella Winter and Liliana Gashi</li>
+  <li><a href="https://www.vice.com/en/article/n7bj9w/anti-porn-extremism-pornhub-traffickinghub-exodus-cry-ncose" target="_blank" rel="noreferrer">The Crusade Against Pornhub Is Going to Get Someone Killed</a> - Samantha Cole</li>
+  <li><a href="https://www.thedailybeast.com/inside-exodus-cry-the-shady-evangelical-group-with-trump-ties-waging-war-on-pornhub" target="_blank" rel="noreferrer">Inside Exodus Cry: The Shady Evangelical Group With Trump Ties Waging War on Pornhub</a> - Tarpley Hitt</li>
+  <li><a href="https://reason.com/2019/02/22/hate-crimes-and-human-trafficking/" target="_blank" rel="noreferrer">Stop letting people lie to you about hate crime and human trafficking spikes</a> - Elizabeth Nolan Brown</li>
+  <li><a href="https://www.huffingtonpost.com.au/entry/futile-quest-hard-numbers-child-sex-trafficking_n_5f6921cac5b655acbc6e9e70" target="_blank" rel="noreferrer">The Futile Quest for Hard Numbers on Child Sex Trafficking</a> - Michael Hobbs</li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/dont-call-it-sex-trafficking/" target="_blank" rel="noreferrer">Don't call it 'sex trafficking'</a> - Ben Chapman-Schmidt</li>
+  <li><a href="https://avn.com/business/articles/legal/op-ed-british-journal-of-criminology-study-on-violence-in-porn-900127.html" target="_blank" rel="noreferrer">Op-Ed: British Journal of Criminology Study on 'Violence' in Porn</a> - Cathy Reisenwitz</li>
+  <li><a href="https://www.washingtonpost.com/news/the-watch/wp/2014/03/27/lies-damned-lies-and-sex-work-statistics/" target="_blank" rel="noreferrer">Lies, damned lies and sex work statistics</a> - Maggie McNeil</li>
+  <li><a href="https://psmag.com/news/law-enforcements-backpage-problem" target="_blank" rel="noreferrer">Law Enforcement's Backpage Problem</a> - Morgan Baskin</li>
+  <li><a href="https://www.dailydot.com/irl/increase-sex-trafficking-sesta-fosta/" target="_blank" rel="noreferrer">Sex workers called it: 'Anti-sex-trafficking' law causes more sex trafficking</a> - Alex Dalbey</li>
+  <li><a href="https://www.rosekalemba.com/blog/dg05qroc6c9s3m7f1g2m7duv5kaojp" target="_blank" rel="noreferrer">How I Survived The Anti-Trafficking Movement</a> - Rose Kalemba</li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/criminalising-sex-workers-clients-will-make-trafficking-worse-in-the-uk/" target="_blank" rel="noreferrer">Criminalising sex workers' clients makes trafficking worse</a> - Andrew Wallis</li>
+  <li><a href="https://www.vice.com/en/article/bvxev5/inside-a-massive-anti-trafficking-charitys-blundering-overseas-missions" target="_blank" rel="noreferrer">Inside a Massive Anti-Trafficking Charity's Blundering Overseas Missions</a> - Anna Merlan and Tim Marchman</li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/private-donors-the-pied-pipers-of-modern-slavery/" target="_blank" rel="noreferrer">Private donors: the pied pipers of 'modern slavery'?</a> - Mike Dottridge</li>
+  <li><a href="https://www.vice.com/en/article/k7a3qw/a-famed-anti-sex-trafficking-group-has-a-problem-with-the-truth" target="_blank" rel="noreferrer">A Famed Anti-Sex Trafficking Group Has a Problem With the Truth</a> - Anna Merlan and Tim Marchman</li>
+  <li><a href="https://www.dressember.org/blog/breaking-down-the-myth-why-familial-human-trafficking-goes-unnoticed" target="_blank" rel="noreferrer">Breaking Down the Myth: Why Familial Human Trafficking Goes Unnoticed</a> - Victoria Shircliffe</li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/the-truth-about-modern-slavery-offenders/" target="_blank" rel="noreferrer">The truth about modern slavery offenders</a> - David Gadd and Rose Broad</li>
+  <li><a href="https://titsandsass.com/casualties-of-war-the-wars-on-drugs-and-trafficking/" target="_blank" rel="noreferrer">Casualties of War: The Wars on Drugs and Trafficking</a> - Justice Rivera</li>
+</ul>
+
+<h3 id="sex-work-and-labour-rights">Sex Work and Labour rights</h3>
+<ul>
+  <li><a href="https://www.them.us/story/sex-workers-speak-out-about-coronavirus" target="_blank" rel="noreferrer">"Prostitution is the Social Safety Net in This Country": Sex Workers Speak Out About Coronavirus</a> - Matt Baume</li>
+  <li><a href="https://www.hrw.org/news/2019/08/07/why-sex-work-should-be-decriminalized" target="_blank" rel="noreferrer">Why Sex Work Should Be Decriminalised</a> - Human Rights Watch</li>
+  <li><a href="https://freedomnetworkusa.org/app/uploads/2021/09/FNUSAStatementDecrimSept2021.pdf" target="_blank" rel="noreferrer">Preventing Sex Trafficking Requires the Full Decriminalization of Sex Work</a> - Freedom Network USA</li>
+  <li><a href="https://www.amnesty.org/en/latest/news/2016/05/amnesty-international-publishes-policy-and-research-on-protection-of-sex-workers-rights/" target="_blank" rel="noreferrer">Amnesty International publishes policy and research on protection of sex workers' rights</a></li>
+  <li><a href="https://www.aclu.org/sites/default/files/field_document/aclu_sex_work_decrim_research_brief.pdf" target="_blank" rel="noreferrer">Is Sex Work Decriminalization The Answer? What The Research Tells Us</a> - ACLU</li>
+  <li><a href="https://www.bloomberg.com/opinion/articles/2019-12-03/decriminalizing-sex-work-reduces-violence-against-women" target="_blank" rel="noreferrer">The Economic Case for Decriminalizing Sex Work</a> - Karl W. Smith</li>
+  <li><a href="https://www.opensocietyfoundations.org/voices/problem-criminalizing-sex-workers-clients" target="_blank" rel="noreferrer">The Problem with Criminalizing Sex Workers' Clients</a> - Kate McGrew and Sebastian Kohn</li>
+  <li><a href="https://medium.com/@dominaelle/how-an-oil-heiress-attacked-sex-workers-and-their-clients-or-how-to-weaponize-privilege-to-wage-65e59a41dd5b" target="_blank" rel="noreferrer">How an oil heiress attacked sex workers and their clients</a> - Domina Elle</li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/there-no-neutral-position-whether-sex-work-work/" target="_blank" rel="noreferrer">There is no neutral position on whether sex work is work</a> - Inga Thiemann</li>
+  <li><a href="https://www.opendemocracy.net/en/beyond-trafficking-and-slavery/fence-sitting-and-its-discontents-fear-taking-stand-sex-work-us/" target="_blank" rel="noreferrer">It's time to get off the fence on sex workers' rights</a> - Sienna Baskin</li>
+  <li><a href="https://68738d33-e198-469a-aa34-b8ce7e1b841b.filesusr.com/ugd/ebc7c4_7b2014bb10024ab68b18d0f4e9c9db2b.pdf" target="_blank" rel="noreferrer">Hit &amp; Run II The impact of anti-trafficking policy and practice on Sex Worker's Human Rights in Thailand</a> - empower foundation</li>
+</ul>
+
+<h3 id="books-on-sex-work">Books on Sex Work</h3>
+<ul>
+  <li><a href="https://bluestockings.com/item/JqRcpmKsPmFMJaJzYn5xhA" target="_blank" rel="noreferrer">Revolting Prostitutes: The Fight for Sex Workers' Rights</a> - Juno Mac and Molly Smith</li>
+  <li><a href="https://bluestockings.com/item/xeiGnN8EGZAVavIokPHHqw" target="_blank" rel="noreferrer">We too, Essays on sex work and survival</a> - Edited by Natalie West, with Tina Horn</li>
+  <li><a href="https://bookshop.org/books/thriving-in-sex-work-heartfelt-advice-for-staying-sane-in-the-sex-industry/9780998892030" target="_blank" rel="noreferrer">Thriving in Sex Work</a> - Lola Davina</li>
+  <li><a href="https://bluestockings.com/item/5ZDiS8Mvp_gG_tm0J58nyQ" target="_blank" rel="noreferrer">Playing the Whore</a> - Melissa Gira Grant</li>
+  <li><a href="https://crossroadsbooksonline.net/collections/sex-work" target="_blank" rel="noreferrer">Prostitutes Our Life</a> - Claude Jaget</li>
+  <li><a href="https://www.bookdepository.com/Coming-Out-Like-a-Porn-Star/9780990557166" target="_blank" rel="noreferrer">Coming Out Like a Pornstar: Essays on Pornography, Protection and Privacy</a> - Jiz Lee</li>
+  <li><a href="https://bluestockings.com/item/JqRcpmKsPmHkJiFPFCznKg" target="_blank" rel="noreferrer">Livable Intersections</a> - Sara M. Kallock</li>
+  <li><a href="https://bluestockings.com/item/-gL7K3PX4_zEz6U1eBSbrA" target="_blank" rel="noreferrer">Sex at the margins</a> - Laura Maria Agustin</li>
+  <li><a href="https://www.bookdepository.com/Come-Rita-Therese/9781760875022" target="_blank" rel="noreferrer">Come: A memoir</a> - Rita Terese</li>
+  <li><a href="https://www.goodreads.com/book/show/36224357-sex-lies-statistics" target="_blank" rel="noreferrer">Sex Lies and Statistics</a> - Brooke Magnanti</li>
+  <li><a href="https://bluestockings.com/item/vCQt68DQBH2rUClDhAl66Q" target="_blank" rel="noreferrer">Pleasure Activism: The Politics of Feeling Good</a> - Adrienne Marie Brown</li>
+  <li><a href="https://bluestockings.com/item/VdT28uSLKvbLoXT7j4VlqQ" target="_blank" rel="noreferrer">Sex Workers Unite: A History of the Movement from Stonewall to SlutWalk</a> - Melinda Chateauvert</li>
+  <li><a href="https://bluestockings.com/item/Zrikyo-JYmXsm843J_eSEQ" target="_blank" rel="noreferrer">Camming: Money, Power, and Pleasure in the Sex Work Industry</a> - Angela Jones</li>
+  <li><a href="https://bluestockings.com/item/AGnWCzEdtw_zmiVsWtk6AA" target="_blank" rel="noreferrer">Sex Work Activism in Canada: Speaking Out, Standing Up</a> - Amy Lebovitch and Shawna Ferris</li>
+  <li><a href="https://bluestockings.com/item/4pqUVl43P4Qwo5zjTURRYw" target="_blank" rel="noreferrer">Sex Work and the New Zealand Model</a> - Lynzi Armstrong and Gillian Abel</li>
+  <li><a href="https://bluestockings.com/item/ZqRHd6Wdy5xZAcaq4r_obw" target="_blank" rel="noreferrer">Reading Sex Work</a> - Heather Berg</li>
+  <li><a href="https://bluestockings.com/item/EpPBM6i8V1YkTDDc9nolHg" target="_blank" rel="noreferrer">Porn Work: Sex, Labor, and Late Capitalism</a> - Heather Berg</li>
+  <li><a href="https://bluestockings.com/item/E_yaYonK-A-fSCUdbKOOSw" target="_blank" rel="noreferrer">Transpacific Attachments: Sex Work, Media Networks, and Affective Histories of Chineseness</a> - Lily Wong</li>
+  <li><a href="https://bluestockings.com/item/lXK-6ow5TXL3IJ3PaSX1OA" target="_blank" rel="noreferrer">Capitalism on Campus: Sex Work, Academic Freedom and the Market</a> - Ron Roberts</li>
+  <li><a href="https://bluestockings.com/item/CQFe_xiIvW4_9c562OFfAQ" target="_blank" rel="noreferrer">Transgender Sex Work and Society</a> - Larry Nuttbrock</li>
+  <li><a href="https://bluestockings.com/item/D4Np_sHe9h2nc-nHm-7CrQ" target="_blank" rel="noreferrer">Getting Screwed: Sex Workers and the Law</a> - Alison Bass</li>
+</ul>
+
+<h3 id="how-to-help-sex-workers">How to help sex workers</h3>
+<ul>
+  <li><a href="https://www.vice.com/en/article/n7j94b/how-to-be-an-ally-to-sex-workers" target="_blank" rel="noreferrer">85 Ways to Make Sex Workers Lives a Little Easier</a> - femi babylon</li>
+  <li><a href="https://mashable.com/article/how-to-help-sex-trafficking-survivors" target="_blank" rel="noreferrer">How to support sex trafficking survivors without harming consenting sex workers</a> - Mashable</li>
+  <li><a href="/blog/friends-sex-worker-ally-help-whorephobia/">Are you friends with a sex worker? Here's what being a bestie - and an ally - really means</a> - Georgie Wolf</li>
+  <li><a href="https://www.opensocietyfoundations.org/explainers/understanding-sex-work-open-society" target="_blank" rel="noreferrer">Understanding Sex Work in an Open Society</a> - Open Society</li>
+  <li><a href="https://www.nswp.org/sites/nswp.org/files/StellaInfoSheetLanguageMatters.pdf" target="_blank" rel="noreferrer">Language Matters: Talking about Sex Work</a> - NSWP</li>
+  <li><a href="https://www.swopbehindbars.org/be-an-ally" target="_blank" rel="noreferrer">Be an Ally to Sex Workers</a> - Swop Behind Bars</li>
+  <li><a href="https://swopusa.org/wp-content/uploads/2019/02/How_to_be_an_ally_draft_2.pdf" target="_blank" rel="noreferrer">How to be an Ally to Sex Workers</a> - SWOP USA</li>
+  <li><a href="https://chezstella.org/wp-content/uploads/2020/03/StellaInfoSheetAllies2013.pdf" target="_blank" rel="noreferrer">10 Ways to be a Great Ally to Sex Workers</a> - Stella</li>
+  <li><a href="https://www.bustle.com/p/sex-workers-describe-the-policy-reforms-that-would-actually-help-them-19397460" target="_blank" rel="noreferrer">Sex Workers Tell Us What Support They Actually Need From Politicians</a> - Jo Yurcaba</li>
+  <li><a href="https://www.pride.com/sex/2018/5/02/7-ways-support-sex-workers-wake-fosta-sesta-0" target="_blank" rel="noreferrer">7 Ways to Support Sex Workers in the Wake of FOSTA-SESTA</a> - Sophie Saint Thomas</li>
+</ul>
+
+<h3 id="resources-for-allies">Resources for Allies</h3>
+<ul>
+  <li><a href="https://www.youtube.com/watch?v=9cErWVFvdus" target="_blank" rel="noreferrer">What Sex Workers Wish the Public Knew</a> - The Archive</li>
+  <li><a href="https://www.youtube.com/watch?v=prDs46A6tC8" target="_blank" rel="noreferrer">Sex Workers Reveal how they got Started in the Industry</a> - The Archive</li>
+  <li><a href="https://www.youtube.com/watch?v=N3OWdQYJnhM" target="_blank" rel="noreferrer">Sex Workers Share their Funniest Stories</a> - The Archive</li>
+  <li><a href="https://www.youtube.com/watch?v=y2RP9OuMk7I" target="_blank" rel="noreferrer">How Sex Workers Separate Client and Personal Sexual Relationships</a> - The Archive</li>
+  <li><a href="https://www.youtube.com/watch?v=FhxH9GHO9ew" target="_blank" rel="noreferrer">Sex Workers on Decriminalisation</a> - The Archive</li>
+  <li><a href="https://www.frieze.com/article/how-can-galleries-support-artist-sex-workers" target="_blank" rel="noreferrer">How Can Galleries Support Artist Sex Workers?</a> - Babeworld</li>
+</ul>
+
+<h3 id="websites-and-digital-magazines-on-sex-work">Websites and digital magazines on Sex Work</h3>
+<ul>
+  <li><a href="https://peepshowmagazine.com/" target="_blank" rel="noreferrer">Peepshow Magazine</a></li>
+  <li><a href="http://titsandsass.com/" target="_blank" rel="noreferrer">Titts and Sass</a></li>
+  <li><a href="https://www.tosjournal.com/" target="_blank" rel="noreferrer">TOS Journal</a></li>
+  <li><a href="https://hackinghustling.org/" target="_blank" rel="noreferrer">Hacking and Hustling</a></li>
+  <li><a href="https://www.petitmortmag.com/" target="_blank" rel="noreferrer">Petit Mort Mag</a></li>
+  <li><a href="https://maggiemcneill.wordpress.com/" target="_blank" rel="noreferrer">The Honest Courtesan</a></li>
+  <li><a href="https://sugarworldwide.com/" target="_blank" rel="noreferrer">Sugar Worldwide</a></li>
+  <li><a href="https://vixentemple666.wixsite.com/website" target="_blank" rel="noreferrer">Vixen Temple</a></li>
+  <li><a href="https://www.xbiz.com/" target="_blank" rel="noreferrer">Xbiz</a></li>
+</ul>
+
+<h3 id="podcasts-on-sex-work">Podcasts on Sex Work</h3>
+<ul>
+  <li><a href="https://www.iheart.com/podcast/256-swopcast-43041452/" target="_blank" rel="noreferrer">SWOPcast</a></li>
+  <li><a href="https://nothustlingpod.libsyn.com/" target="_blank" rel="noreferrer">When We're Not Hustling</a></li>
+  <li><a href="https://oldprosonline.org/" target="_blank" rel="noreferrer">Old Pros</a></li>
+  <li><a href="https://peepshowmagazine.com/peepshowpodcast/" target="_blank" rel="noreferrer">Peepshow podcast</a></li>
+  <li><a href="https://tunein.com/podcasts/Health--Wellness-Podcasts/The-Whorecast-p1135097/" target="_blank" rel="noreferrer">The Whorecast</a></li>
+  <li><a href="https://www.spreaker.com/show/bbw-badgirl-isabella-martin" target="_blank" rel="noreferrer">BBW BadGirl With Isabella Martin</a></li>
+  <li><a href="https://www.thewhoresofyore.com/about.html" target="_blank" rel="noreferrer">The Whores of Yore</a></li>
+  <li><a href="https://player.fm/series/the-art-of-the-hook-up" target="_blank" rel="noreferrer">The Art of the Hookup</a></li>
+  <li><a href="https://player.fm/series/stripped-by-sia" target="_blank" rel="noreferrer">Stripped by SIA</a></li>
+  <li><a href="https://anchor.fm/thewholesomewhores" target="_blank" rel="noreferrer">The Wholesome Whores Podcast</a></li>
+  <li><a href="https://player.fm/series/the-oldest-profession" target="_blank" rel="noreferrer">The Oldest Profession</a></li>
+  <li><a href="https://player.fm/series/series-2850938" target="_blank" rel="noreferrer">A Sex Workers Guide to the Galaxy</a></li>
+  <li><a href="https://somebodyyoupod.buzzsprout.com/" target="_blank" rel="noreferrer">Somebody You Love</a></li>
+  <li><a href="https://fullservicepod.libsyn.com/" target="_blank" rel="noreferrer">The Full Service Podcast</a></li>
+  <li><a href="https://open.spotify.com/show/7iighHJTDnf0nwqCbzPXQy" target="_blank" rel="noreferrer">The Performers Pod</a></li>
+  <li><a href="https://player.fm/series/candy-girl" target="_blank" rel="noreferrer">Candy Girl</a></li>
+  <li><a href="https://player.fm/series/self-help-for-sex-workers" target="_blank" rel="noreferrer">Self Help for Sex Workers</a></li>
+  <li><a href="https://player.fm/series/on-the-business-of-sex" target="_blank" rel="noreferrer">On the Business of Sex</a></li>
+  <li><a href="https://player.fm/series/the-original-sex-sells-podcast" target="_blank" rel="noreferrer">The Original Sex Sells Podcast</a></li>
+  <li><a href="https://player.fm/series/good-pornin-america" target="_blank" rel="noreferrer">Good Pornin' America</a></li>
+  <li><a href="https://player.fm/series/snarky-harlots" target="_blank" rel="noreferrer">Snarky Harlots</a></li>
+  <li><a href="http://whyarepeopleintothat.com/tag/podcast/" target="_blank" rel="noreferrer">Why are people into that?</a></li>
+  <li><a href="https://player.fm/series/candid-companion" target="_blank" rel="noreferrer">Candid Companion</a></li>
+  <li><a href="https://girlsonporn.com/" target="_blank" rel="noreferrer">Girls Do Porn</a></li>
+  <li><a href="https://www.buzzsprout.com/1622689" target="_blank" rel="noreferrer">Vixen Temple</a></li>
+  <li><a href="https://itssohard.info/" target="_blank" rel="noreferrer">It's so hard</a></li>
+  <li><a href="https://www.nolifeskills.com/" target="_blank" rel="noreferrer">No Life Skills</a></li>
+  <li><a href="https://www.areyouavailable.space/" target="_blank" rel="noreferrer">Are you available?</a></li>
+  <li><a href="https://www.strippersintheattic.com/" target="_blank" rel="noreferrer">Strippers in the Attic</a></li>
+  <li><a href="https://podcasts.apple.com/au/podcast/yes-a-stripper-podcast/id1496266127" target="_blank" rel="noreferrer">Yes, a Stripper podcast</a></li>
+  <li><a href="https://open.spotify.com/show/6EnZpjBGdsPbP9YRE0cC8U" target="_blank" rel="noreferrer">Sex Cult Radio</a></li>
+</ul>
+
+<h3 id="sex-positive-csa-and-anti-trafficking-organisations">Sex positive CSA and anti trafficking Organisations</h3>
+<ul>
+  <li><a href="https://prostasia.org/" target="_blank" rel="noreferrer">Prostasia Foundation</a></li>
+  <li><a href="http://heal2end.org/home/" target="_blank" rel="noreferrer">The Heal Project</a></li>
+  <li><a href="https://www.freedomunited.org/" target="_blank" rel="noreferrer">Freedom United</a></li>
+  <li><a href="https://www.gaatw.org/" target="_blank" rel="noreferrer">Global Alliance Against Traffic in Women</a></li>
+</ul>
+
+<h3 id="books-on-human-trafficking">Books on Human Trafficking</h3>
+<ul>
+  <li><a href="https://www.goodreads.com/book/show/53425734-the-truth-about-modern-slavery" target="_blank" rel="noreferrer">The Truth About Modern Slavery</a> - Emily Kenway</li>
+  <li><a href="https://www.goodreads.com/book/show/26113718-threadbare" target="_blank" rel="noreferrer">Threadbare: Clothes, Sex and Trafficking</a> - Anne Elizabeth Moore</li>
+  <li><a href="https://www.goodreads.com/book/show/855388.Children_in_the_Global_Sex_Trade" target="_blank" rel="noreferrer">Children of the Global Sex Trade</a> - Julia O'Connell Davidson</li>
+  <li><a href="https://www.goodreads.com/book/show/15999613-sex-trafficking-scandal-and-the-transformation-of-journalism-1885-191" target="_blank" rel="noreferrer">Sex Trafficking, Scandal and the Transformation of Journalism</a> - Gretchen Soderlund</li>
+  <li><a href="https://www.booktopia.com.au/the-child-catchers-kathryn-joyce/book/9781586489427.html" target="_blank" rel="noreferrer">The Child Catchers: Rescue, Trafficking, and the New Gospel of Adoption</a> - Kathryn Joyce</li>
+</ul>
+
+<h3 id="podcasts-on-human-trafficking">Podcasts on Human Trafficking</h3>
+<ul>
+  <li><a href="https://podcasts.apple.com/au/podcast/in-conversation-emily-kenway-truth-about-modern-slavery/id1250599915" target="_blank" rel="noreferrer">In Conversation with Emily Kenway: The Truth About Modern Slavery</a></li>
+  <li><a href="https://www.stitcher.com/podcast/michael-hobbes/youre-wrong-about/e/65528268" target="_blank" rel="noreferrer">You're wrong about: Human Trafficking</a></li>
+  <li><a href="https://podcasts.apple.com/us/podcast/wayfair-and-human-trafficking-statistics/id1380008439" target="_blank" rel="noreferrer">You're wrong about: Wayfair and Human Trafficking Statistics</a></li>
+  <li><a href="https://gimletmedia.com/shows/reply-all/o2ho97" target="_blank" rel="noreferrer">Reply All: No more safe harbour</a></li>
+  <li><a href="https://player.fm/series/the-prostasia-conversations" target="_blank" rel="noreferrer">The Prostasia Conversations</a></li>
+  <li><a href="https://anchor.fm/nathan-allebach/episodes/66-Debunking-Sex-Trafficking-Myths-and-Misinformation-with-Elizabeth-Nolan-Brown-eqo6mj" target="_blank" rel="noreferrer">Debunking Sex Trafficking Myths and Misinformation with Elizabeth Nolan Brown</a></li>
+  <li><a href="https://www.iheart.com/podcast/1119-there-are-no-girls-on-the-65877505/episode/disinformed-were-wrong-about-trafficking-w-81707979/" target="_blank" rel="noreferrer">DISINFORMED: We're wrong about trafficking w/ Michael Hobbes</a></li>
+  <li><a href="https://www.wnycstudios.org/podcasts/otm/segments/debunking-child-sex-trafficking-trope" target="_blank" rel="noreferrer">Debunking Headlines About 'Child Sex Trafficking Busts'</a></li>
+</ul>
+
+<h3 id="resources-for-sex-workers">Resources for Sex workers</h3>
+<ul>
+  <li><a href="https://issuu.com/usprostitutescollective/docs/final_uspros_kyr_brochure" target="_blank" rel="noreferrer">Know Your Rights: Protection, Justice, Compensation - For Sex Workers &amp; Formerly Incarcerated People</a> - US Prostitutes Collective with HIPS DC</li>
+  <li><a href="https://apagunion.com/performer-concerns/social-media-discrimination/instagram-discrimination/" target="_blank" rel="noreferrer">APAG Instagram discrimination form</a></li>
+  <li><a href="https://apagunion.com/performer-concerns/only-fans-issue/" target="_blank" rel="noreferrer">APAG OnlyFans issue form</a></li>
+  <li><a href="https://apagunion.com/performer-concerns/" target="_blank" rel="noreferrer">APAG performer concerns form</a></li>
+  <li><a href="https://www.reddit.com/r/SexWorkers/comments/kkge70/howto_get_started_as_a_sexworker_faq/" target="_blank" rel="noreferrer">How-to Get Started as a Sexworker FAQ</a></li>
+  <li><a href="https://ozinlondon.co.uk/how-to-get-started-as-a-male-sexworker/" target="_blank" rel="noreferrer">How to get started as a male sex worker</a></li>
+  <li><a href="https://www.melrosemichaels.com/post/how-to-protect-yourself-when-speaking-to-press-part-1" target="_blank" rel="noreferrer">How to Protect Yourself When Speaking to Press, Part 1</a> - Mike Stabile</li>
+  <li><a href="https://www.melrosemichaels.com/post/how-to-protect-yourself-when-speaking-to-press-part-2" target="_blank" rel="noreferrer">How to Protect Yourself When Speaking to Press, Part 2</a> - Mike Stabile</li>
+  <li><a href="https://www.melrosemichaels.com/post/how-to-handle-a-hostile-interview-courtesy-of-the-bbc" target="_blank" rel="noreferrer">How to Handle a Hostile Interview (Courtesy of the BBC)</a> - Mike Stabile</li>
+  <li><a href="https://www.melrosemichaels.com/tools-and-resources" target="_blank" rel="noreferrer">Sex Work CEO</a> - Melrose Michaels</li>
+  <li><a href="https://www.vicinclusivepractitioners.com/" target="_blank" rel="noreferrer">Victorian Inclusive Practitioners</a> (VIC, Aus only)</li>
+  <li><a href="/blog/are-you-dating-a-sex-worker-heres-how-to-be-a-better-partner/">Are you dating a sex worker? Here's how to be a better partner</a> - Georgie Wolf</li>
+  <li><a href="https://melmagazine.com/en-us/story/so-youre-dating-a-sex-worker" target="_blank" rel="noreferrer">So you're dating a sex worker</a> - Andre Shakti</li>
+  <li><a href="http://christianbvega.blogspot.com/2013/04/how-to-date-sex-worker.html" target="_blank" rel="noreferrer">How to date a sex worker</a> - Christian B Vega</li>
+  <li><a href="https://lifehacker.com/how-to-make-money-for-porn-beyond-onlyfans-1846605493" target="_blank" rel="noreferrer">How to Make Money from Porn, Beyond OnlyFans</a> - Jessie Sage</li>
+  <li><a href="https://www.nswp.org/sex-work-laws-map" target="_blank" rel="noreferrer">A Global Map of Sex Work Laws</a> - NSWP</li>
+  <li><a href="https://sultrymissem.com/coming-out-to-the-parents" target="_blank" rel="noreferrer">Coming out to the Parents</a> - Sultry Miss Em</li>
+  <li><a href="https://hackinghustling.org/account-shutdown-harm-reduction-guide/" target="_blank" rel="noreferrer">Account Shutdown Harm Reduction Guide</a> - Hacking and Hustling</li>
+  <li><a href="https://titsandsass.com/category/ask-ms-harm-reduction/" target="_blank" rel="noreferrer">Dear Ms Harm Reduction</a> - Tits and Sass</li>
+  <li><a href="https://hackinghustling.org/wp-content/uploads/2019/10/hh-safety-poster-001-1.pdf" target="_blank" rel="noreferrer">Online Worker Safety Hazards and Cautions</a> - Hacking and Hustling</li>
+  <li><a href="https://issuu.com/harmreduction/docs/malesexworkhandbook/1" target="_blank" rel="noreferrer">Male Sex Work Handbook</a> - HOOK and Harm Reduction Coalition</li>
+</ul>
+
+<h3 id="resources-for-clients">Resources for Clients</h3>
+<ul>
+  <li><a href="https://www.reddit.com/r/SexWorkers/comments/hzivvb/how_to_find_a_safe_provider/" target="_blank" rel="noreferrer">How to find a safe provider</a></li>
+  <li><a href="/blog/tag/client-resources/">The Tryst.link client guide</a></li>
+  <li><a href="https://www.satisfactionproject.com/course/" target="_blank" rel="noreferrer">Satisfaction project</a> - Georgie Wolf</li>
+  <li><a href="https://www.buzzfeed.com/jessiesage/how-to-reach-out-to-a-sex-worker" target="_blank" rel="noreferrer">The Dos And Don'ts Of Reaching Out To A Sex Worker, As Told By Sex Workers</a> - Jessie Sage</li>
+</ul>
+
+<h3 id="sex-worker-calendar-days">Sex Worker Calendar Days</h3>
+<p>For both days, most sex worker groups take part in celebration and recognition with events organized around the world. The best way to see what's happening in your area is to check in with your local Sex Worker group which you can find below.</p>
+<p><strong>International Sex Workers Rights Day</strong> - March 3rd marks International Sex Workers Rights Day. Despite progress in many other marginalised sectors such as the queer community, sex workers are still fighting for basic human rights in many places around the world.</p>
+<p><strong>International Whore's Day</strong> - On June 2nd each year, sex workers and allies from around the globe march, educate, rally and celebrate the industry. With marches organized worldwide, this is an international day of recognition and fighting for rights, decriminalization and more.</p>
+<p><strong>Sex worker Pride Day</strong> - Starting in 2019, Sex Worker Pride Day is the September 14th of each year. On this day we aim to further amplify the voices within our extremely diverse community and celebrate the incredible achievements of the sex workers rights movement.</p>
+<p><strong>International Day To End Violence against Sex Workers</strong> - Each year on December 17th we bring attention to the hate crimes committed against sex workers. We come together to remember those who have lost their lives to hate and recognise the ongoing struggle for empowerment, visibility and rights.</p>
+<p>Please check out our <a href="/blog/tag/sex-worker-resources/">sex worker resources blog tag</a> for more articles on this topic!</p>
+    `.trim(),
+  },
+  'escort-terms-owo-fbsm-bbbj': {
+    title: 'Escort Terms',
+    heroImage: 'https://tryst-blog-assets.a4cdn.org/2026/04/escort_terms.png',
+    bodyHtml: `
+<p><em>This article was updated in 2026 to reflect new terms and revised definitions.</em></p>
+<p>Slang and abbreviations have been used by sex workers for as long as there has been a sex industry. To keep ourselves safe, and to communicate with one another and our clientele, we've had to create a language of our own.</p>
+<p>Tryst.link is sex worker-run, so we know that communication is an extremely important part of any intimate meeting. We've produced this glossary of terms to help fellow sex workers and their clients understand each other!</p>
+
+<h3 id="why-is-it-important-to-use-the-right-terminology">Why is it important to use the right terminology?</h3>
+<p>Using the right terminology and abbreviations means that communication between clients and providers is clear and easy. Knowing the right escort abbreviations helps to create an understanding of the services that workers are providing. It also helps to know about the language sex workers use to identify themselves to avoid causing any confusion in your communication.</p>
+
+<h3 id="queer-terms">Queer terms</h3>
+<p>We recognise that we exist in a queer space, as a much higher percentage of workers are queer than the general public. We've included the terms that queer people, as well as queer sex workers, use to describe themselves and their services.</p>
+
+<h2 id="escort-terms-glossary">Escort terms glossary</h2>
+<ul>
+  <li><strong>Abolitionist</strong> – A person—often a so-called 'feminist'—who believes that sex work is inherently exploitative and akin to slavery, and should be abolished. Also referred to as "anti-sex", "prohibitionist feminists" and/or "anti-sex workers' rights feminists", abolitionists focus on the abolition of sex work, rather than advancing the human and labour rights of sex workers.</li>
+  <li><a href="/blog/all-about-anal-an-introduction-to-butt-play-with-escort-carla-rinaldi/"><strong>Anal play</strong></a> – Sexual play with the anus; includes toys and anal sex</li>
+  <li><a href="/blog/all-about-anal-an-introduction-to-butt-play-with-escort-carla-rinaldi/"><strong>Anal sex</strong></a> – Penetration of the anus</li>
+  <li><strong>ATM</strong> – Ass to mouth; moving sexual contact from anus to the mouth</li>
+  <li><strong>BJ</strong> – Blowjob; oral sex</li>
+  <li><strong>BBBJ</strong> – Bareback blowjob; a blowjob without protection</li>
+  <li><strong>BBBJTC</strong> – Bareback blowjob to completion; a blowjob, without protection, to ejaculation</li>
+  <li><a href="/search?body_type%5B%5D=bbx"><strong>BBW</strong></a> – big, beautiful woman</li>
+  <li><strong>BLS</strong> – Balls lick-and-suck</li>
+  <li><strong>B&amp;D</strong> – Bondage and Discipline; practices centered on restraint, rules and/or correction</li>
+  <li><a href="/search?type%5B%5D=bdsm"><strong>BDSM</strong></a> – Bondage and Discipline, Sadism and Masochism</li>
+  <li><strong>BNG</strong> – Bang and Go; straight to sex, minimal chat</li>
+  <li><strong>Bondage</strong> – Restraining or tying up a partner during BDSM play</li>
+  <li><strong>Brazilian</strong> – Waxing of the pubic area to remove all hair</li>
+  <li><strong>CBT</strong> – Cock and Ball Torture; pain or restriction applied to the penis</li>
+  <li><strong>CD</strong> – Crossdressing</li>
+  <li><strong>CFS</strong> – Covered Full Service; complete sex with protection, usually with penetration</li>
+  <li><strong>CIM</strong> – Cum in Mouth</li>
+  <li><strong>CIMWS</strong> – Cum in Mouth, with Swallow</li>
+  <li><strong>Cisgender or Cis</strong> – Description of a person who identifies with the sex they were assigned at birth</li>
+  <li><strong>CBJ</strong> – Covered blowjob; blowjob with protection</li>
+  <li><strong>COB</strong> – Cum on Body</li>
+  <li><strong>COF</strong> – Cum on Face</li>
+  <li><a href="/escorts/categories/mature"><strong>Cougar</strong></a> – Mature woman typically seeking a younger man</li>
+  <li><strong>DATY</strong> – "Dining at the Y"; oral sex performed on a vagina</li>
+  <li><strong>DATO</strong> – "Dining at the Orifice"; oral sex performed on a person's anus</li>
+  <li><a href="/blog/equal-protection-under-the-law-why-sex-work-decrim-matters-everywhere/"><strong>Decrim or Decriminalization</strong></a> – The act of removing criminal classification from sex worker, something sex workers globally have been advocating for for decades in order to reduce harm, violence, and exploitation</li>
+  <li><strong>DFK</strong> – Deep French kissing</li>
+  <li><strong>Dirty talk</strong> – Creative language used during sex</li>
+  <li><strong>DP</strong> – Double penetration</li>
+  <li><strong>DDP</strong> – Double-digit penetration; one finger in the vagina and one in the anus</li>
+  <li><strong>DT</strong> – Deep throat</li>
+  <li><strong>Doggy style</strong> – Sexual position where one person penetrates the other from behind</li>
+  <li><strong>Dominas</strong> – Latin word meaning "mistress"</li>
+  <li><strong>Dominatrix/Domme</strong> – A femme person who takes on a dominating role during BDSM play</li>
+  <li><strong>Dom</strong> – A masculine person who takes on a dominating role during BDSM play</li>
+  <li><a href="https://www.patreon.com/posts/99-things-to-35381259" target="_blank" rel="noreferrer"><strong>Erotic Laborer</strong></a> – Umbrella term for different types of sex workers, including those engaging in sugaring, stripping, camming, escorting, and/or pro-BDSM</li>
+  <li><strong>Escort</strong> – A person who provides companionship and/or sexual services for a fee</li>
+  <li><strong>Facial</strong> – The act of ejaculating on a person's face</li>
+  <li><strong>Facesitting</strong> – Receiving sexual stimulation by sitting on a person's face</li>
+  <li><a href="/search?type%5B%5D=massage"><strong>FBSM</strong></a> – Full Body Sensual Massage</li>
+  <li><strong>FE</strong> – Female Ejaculation</li>
+  <li><strong>Feminine Presenting/Masculine Presenting</strong> – Terms used to describe a person's outward gender expression—how they appear to others—in ways culturally associated with femininity or masculinity.</li>
+  <li><strong>Femme</strong> – Typically describes a feminine-presenting queer person</li>
+  <li><strong>Fire and ice</strong> – Giving oral sex while switching between something hot and something cold</li>
+  <li><strong>Fisting</strong> – Penetration of the anus or the vagina with a fist</li>
+  <li><strong>FK</strong> – French Kissing; see also DFK and LFK</li>
+  <li><a href="/blog/fosta-sesta-101-and-the-fallout-for-sex-workers/"><strong>FOSTA/SESTA</strong></a> – U.S. legislation that stands for the "Fight Online Sex Trafficking Act/ Stop Enabling Sex Traffickers Act". A recent amendment ultimately making sex work more dangerous for sex workers globally and the internet less safe for everyone.</li>
+  <li><strong>French</strong> – Oral sex</li>
+  <li><strong>FS</strong> – Full service; A complete sexual experience, usually including penetrative sex</li>
+  <li><a href="/blog/ftm-the-label/"><strong>FtM (F2M)</strong></a> – Female to Male, a term for transgender men that's often used in porn. Outside the sex industry, it's largely considered outdated due to its focus on assigned sex.</li>
+  <li><a href="/blog/girlfriend-experience-and-porn-star-experience-the-facts-vs-the-myths/"><strong>GFE aka Girlfriend Experience</strong></a> – a style of escort service that's intended to resemble an idealised romantic date.</li>
+  <li><a href="/nonbinary-escorts"><strong>Genderfluid</strong></a> – The gender identity of people whose relationship to gender changes from time to time</li>
+  <li><a href="/nonbinary-escorts"><strong>Genderqueer</strong></a> – A gender identity outside of the male/female binary</li>
+  <li><strong>Greek</strong> – Anal Sex</li>
+  <li><strong>Happy ending</strong> – Typically a massage that ends with a hand job</li>
+  <li><strong>HH</strong> – Half hour</li>
+  <li><strong>HJ</strong> – Handjob</li>
+  <li><strong>Hustling</strong> – Working hard</li>
+  <li><strong>Italian</strong> – Rubbing the penis between the buttocks</li>
+  <li><a href="https://isna.org/faq/what_is_intersex/" target="_blank" rel="noreferrer"><strong>Intersex</strong></a> – A term used for variations in sex characteristics; a person born with a reproductive or sexual anatomy that doesn't fit typical, binary definitions of male or female bodies.</li>
+  <li><strong>John</strong> – A client</li>
+  <li><strong>Legalization</strong> – Often confused with decriminalization, legalization makes something lawful provided it meets the required legal obligations</li>
+  <li><strong>LFK</strong> – Light French kissing</li>
+  <li><strong>LK</strong> – Light kissing</li>
+  <li><strong>LGBTIQA+</strong> – Lesbian Gay Bisexual Trans Intersex Queer Asexual +</li>
+  <li><strong>MtF (M2F)</strong> – Male to Female, a term for transgender women that's often used in porn. Outside the sex industry, it's largely considered outdated due to its focus on assigned sex.</li>
+  <li><a href="/escorts/categories/mature"><strong>MILF</strong></a> – Mother I'd Like to Fuck</li>
+  <li><strong>Mistress</strong> – A femme person who takes on a dominating role during BDSM play</li>
+  <li><strong>MFF</strong> – Male Female Female; usually in the context of threesomes</li>
+  <li><strong>MMF</strong> – Male Male Female; usually in the context of threesomes</li>
+  <li><strong>Monogamy</strong> – The practice of having only one romantic or sexual partner</li>
+  <li><strong>MPOS</strong> – Multiple Positions Oral Sex; oral sex performed in more than one position during a session</li>
+  <li><strong>Mutual masturbation</strong> – Two people masturbating together</li>
+  <li><strong>Mutual French</strong> – Two people giving and receiving oral sex</li>
+  <li><strong>Mutual natural French</strong> – Two people giving and receiving oral sex without protection</li>
+  <li><strong>MSOG</strong> – Multiple Shots on Goal; meaning a sex worker is able to give a client multiple orgasms</li>
+  <li><strong>Mx</strong> – A title that a non-binary person might use (as opposed to Mr or Ms)</li>
+  <li><strong>Natural bush</strong> – Unshaven or substantial pubic hair</li>
+  <li><strong>Non-monogamy</strong> – An intimate sexual and/or emotional relationship involving more than two people.</li>
+  <li><a href="/nonbinary-escorts"><strong>Non-binary</strong></a> – A spectrum of gender identities outside the male/female binary</li>
+  <li><strong>Open relationship</strong> – Also known as a "non-exclusive relationship"; a form of non-monogamy</li>
+  <li><strong>OWO</strong> – Oral With Out; a blowjob without protection</li>
+  <li><a href="/search?type%5B%5D=online"><strong>OF</strong></a> – OnlyFans platform</li>
+  <li><a href="/search?type%5B%5D=online"><strong>Online Only</strong></a> – The provider only provides services via online mediums such as OnlyFans and cam sites.</li>
+  <li><strong>Pansexual</strong> – A person attracted to all gender identities</li>
+  <li><strong>Party</strong> – A "party" booking may include illicit drugs</li>
+  <li><strong>PNDP</strong> – Please No Dick Pics</li>
+  <li><strong>Porn Performer/Porn Star</strong> – A person who performs sexually on film</li>
+  <li><a href="/blog/girlfriend-experience-and-porn-star-experience-the-facts-vs-the-myths/"><strong>Porn Star Experience</strong></a> or PSE – Typically a sexual experience inspired by common pornography</li>
+  <li><strong>Punter</strong> – A client</li>
+  <li><a href="/blog/tag/lgbtqia/"><strong>Queer</strong></a> – A person who is not strictly heterosexual</li>
+  <li><strong>QV</strong> – Quick Visit</li>
+  <li><a href="/blog/roleplaying-basics/"><strong>Role play</strong></a> – Individuals engaging in sex while acting out specified roles</li>
+  <li><strong>Rimming</strong> – Orally gratifying a person's anus</li>
+  <li><strong>Russian</strong> – Rubbing the penis between breasts, sometimes until ejaculation (also known as Spanish)</li>
+  <li><strong>SAAB</strong> – Sex Assigned At Birth</li>
+  <li><strong>Snowballing</strong> – The act of passing semen from one person's mouth to another</li>
+  <li><strong>Spanish</strong> – Rubbing the penis between breasts, sometimes until ejaculation (also known as Russian)</li>
+  <li><strong>Spit roasting</strong> – Giving oral sex to one individual while being penetrated from behind by another</li>
+  <li><strong>Squirting</strong> – Female ejaculation during orgasm</li>
+  <li><strong>Strap on</strong> – A dildo designed to strap on to a person</li>
+  <li><strong>Stripper</strong> – A person whose occupation is to perform striptease in an entertainment venue such as a club</li>
+  <li><strong>Striptease</strong> – An erotic dance that involves taking clothes off</li>
+  <li><strong>Sub</strong> – Someone who fulfils the submissive role during BDSM play</li>
+  <li><a href="/blog/sugaring-is-sex-work-my-experience-as-a-sugar-baby/"><strong>Sugaring</strong></a> – A relationship (often sugar baby/sugar daddy) in which one party financially supports the other party in exchange for companionship and often sexual intimacy.</li>
+  <li><strong>SW</strong> – Sex Worker(s)</li>
+  <li><a href="/blog/have-faith-that-what-youre-doing-has-an-impact-lucie-bee-on-defending-sex-work-from-swerfs-trolls-and-the-painfully-ignorant/"><strong>SWERF</strong></a> – A Sex Worker Exclusionary Radical Feminist or a SWERF is person who is fundamentally opposed to sex work despite ascribing to feminism. SWERFs are often abolitionists (see Abolitionist) who do not believe that sex workers can be autonomous.</li>
+  <li><strong>Tea bagging</strong> – Placing the scrotum into the mouth</li>
+  <li><strong>TERF</strong> – A Trans Exclusionary Radical Feminist or a TERF is a person who, despite ascribing to feminism, is opposed to the rights of transgender individuals.</li>
+  <li><strong>Top</strong> – Someone who fulfils the dominant role during sex or BDSM play</li>
+  <li><strong>Toy show</strong> – A masturbation toy show often involving dildos and/or vibrators</li>
+  <li><a href="/blog/tag/trans/"><strong>Transgender</strong></a> – A gender description of a person who is going through or has completed a gender transition</li>
+  <li><a href="/blog/tag/trans/"><strong>Trans</strong></a> – An umbrella term covering identities that transgress binary gender norms</li>
+  <li><strong>Tromboning</strong> – A sexual act that involves giving a person's anus oral sex while masturbating their penis</li>
+  <li><strong>TTM</strong> – Testicular Tongue Massage; using the tongue to stimulate a person's testicles.</li>
+  <li><a href="/blog/whorearchy-101-sex-work/"><strong>Whorearchy</strong></a> – A hierarchy that ranks sex workers on social acceptability, type of work and/or status, perpetuating lateral violence and undermining solidarity.</li>
+  <li><a href="/blog/whorephobia-within-sex-work-when-sex-workers-shame-other-sex-workers/"><strong>Whorephobia</strong></a> – A term that refers to the stereotypes, stigma, and marginalization sex workers face, stemming from a fear and hatred of sex workers</li>
+  <li><strong>YMMV</strong> – Your Mileage May Vary; experiences may differ from worker to worker</li>
+</ul>
+
+<h3 id="terms-you-should-not-use-unless-you-are-a-sex-worker">Terms you should not use unless you are a sex worker</h3>
+<p>Below is a list of terms which should not be used by non sex working individuals. As sex workers are an extremely diverse group of individuals, and much of the current discourse has been presented by mainly white sex workers, some sex workers may prefer to use terms outside of "sex worker" to describe their work. Depending on your positionality within the industry, some terms for sex work are inappropriate—even for some sex workers—to use.</p>
+<p>If you hear non sex workers using these terms, call them out! Derogatory language contributes to the violence against us. Most importantly, listen to other sex workers if you are called out for saying something offensive.</p>
+<ul>
+  <li><a href="https://anyakorolyov.medium.com/prostitute-is-a-slur-1754b2d83756" target="_blank" rel="noreferrer"><strong>Prostitute</strong></a> — from the Latin <em>prostitut</em>, loosely defined as "exposed publicly, offered for sale". This is a term used to criminalise our work and perpetuate harmful stereotypes. Those who oppose the consensual selling and buying of sexual services between adults often use this term because of its negative connotations and proximity to law enforcement.</li>
+  <li><strong>Hooker/Whore/Harlot</strong> – these are misogynistic slurs to describe a person who is promiscuous and are intended to degrade women's sexuality.</li>
+  <li><strong>Hoe/Heaux/Thot</strong> – these terms should only be used by Black sex workers as they originated in the African-American vernacular, and have significant cultural and historical contexts</li>
+  <li><strong>Girls/Working girls/Call girls</strong> – while these are not slurs, using the term 'girls' when describing sex workers should be avoided as this fails to acknowledge the gender diversity of the sex industry, while also infantilising the experiences of adult women.</li>
+</ul>
+
+<p>For more reading on terminology used in and around the sex industry, please check out:</p>
+<ul>
+  <li>Heauxthots: <a href="https://medium.com/heauxthots/heauxthots-de%EF%AC%81ned-de%EF%AC%81ners-my-thoughts-on-common-terminology-around-erotic-labor-trafficking-f9df45ea2b9a" target="_blank" rel="noreferrer">Defined/Definers: My thoughts on common terminology around erotic labor &amp; trafficking</a></li>
+  <li><a href="https://www.opensocietyfoundations.org/explainers/understanding-sex-work-open-society" target="_blank" rel="noreferrer">Understanding Sex Work in an Open Society</a></li>
+  <li><a href="https://www.nswp.org/sites/nswp.org/files/StellaInfoSheetLanguageMatters.pdf" target="_blank" rel="noreferrer">Language Matters: Talking about sex work</a></li>
+</ul>
+
+<hr/>
+
+<h3 id="are-you-a-sex-worker-with-a-story">Are you a sex worker with a story, opinion, news, or tips to share? We'd love to hear from you!</h3>
+<p>We started the tryst.link sex worker blog to help amplify those who aren't handed the mic and bring attention to the issues ya'll care about the most. Got a tale to tell?</p>
+<p><a href="/blog/sex-worker-blog-pitch-tryst-blog/" class="blog-post__cta">Get involved!</a></p>
+    `.trim(),
+  },
+}
+
+function BlogPostPage({ slug, go }: { slug: string; go: (path: string) => void }) {
+  const post = BLOG_POSTS[slug]
+  const nav = (path: string) => (e: ReactMouseEvent) => {
+    e.preventDefault()
+    setDrawerOpen(false)
+    go(path)
+  }
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  useEffect(() => {
+    if (!searchOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSearchOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [searchOpen])
+  if (!post) {
+    return (
+      <section className="blog-post">
+        <div className="blog-post__wrap">
+          <h1>Post not found</h1>
+          <p>Sorry, the article you're looking for doesn't exist.</p>
+          <p><a href="/blog" onClick={nav('/blog')}>Back to the blog</a></p>
+        </div>
+      </section>
+    )
+  }
+  return (
+    <section className="blog-post">
+      <header className="blog-post__header">
+        <a href="/blog" className="blog-post__logo-link" onClick={nav('/blog')}>
+          <img src="https://tryst-blog-assets.a4cdn.org/2021/06/website-light-1.png" alt="Tryst.link Blog" />
+        </a>
+        <button
+          type="button"
+          className={`blog-post__hamburger${drawerOpen ? ' is-open' : ''}`}
+          aria-label={drawerOpen ? 'Close menu' : 'Open menu'}
+          onClick={() => setDrawerOpen(v => !v)}
+        >
+          <span /><span /><span />
+        </button>
+        <nav className={`blog-post__nav${drawerOpen ? ' is-open' : ''}`}>
+          <a href="/blog" onClick={nav('/blog')}>Home</a>
+          <a href="/blog/tag/articles/" onClick={nav('/blog')}>Articles</a>
+          <a href="/blog/tag/interviews/" onClick={nav('/blog')}>Interviews</a>
+          <a href="/blog/tag/allyship-resources/" onClick={nav('/blog')}>Allyship resources</a>
+          <a href="/blog/tag/client-resources/" onClick={nav('/blog/client-resources')}>Client resources</a>
+          <a href="/blog/about-us/" onClick={nav('/blog')}>About Us</a>
+          <a href="/blog/sex-worker-blog-pitch-tryst-blog/" onClick={nav('/blog')}>Write for us</a>
+          <a href="/" onClick={nav('/')}>Find escorts</a>
+          <button type="button" className="blog-post__nav-search" aria-label="search" onClick={() => { setDrawerOpen(false); setSearchOpen(true) }}>
+            <svg width="20" height="20" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M14.949 14.949a1 1 0 0 1 1.414 0l6.344 6.344a1 1 0 0 1-1.414 1.414l-6.344-6.344a1 1 0 0 1 0-1.414Z" fill="currentColor" />
+              <path d="M10 3a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm-9 7a9 9 0 1 1 18 0 9 9 0 0 1-18 0Z" fill="currentColor" />
+            </svg>
+          </button>
+        </nav>
+        {drawerOpen && <div className="blog-post__drawer-backdrop" onClick={() => setDrawerOpen(false)} />}
+      {searchOpen && (
+        <div className="blog-post__search-backdrop" onClick={() => setSearchOpen(false)}>
+          <div className="blog-post__search-modal" onClick={e => e.stopPropagation()}>
+            <div className="blog-post__search-icon" aria-hidden="true">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" height="16" width="16">
+                <path d="M23.38,21.62l-6.53-6.53a9.15,9.15,0,0,0,1.9-5.59,9.27,9.27,0,1,0-3.66,7.36l6.53,6.53a1.26,1.26,0,0,0,1.76,0A1.25,1.25,0,0,0,23.38,21.62ZM2.75,9.5A6.75,6.75,0,1,1,9.5,16.25,6.76,6.76,0,0,1,2.75,9.5Z" fill="currentColor" />
+              </svg>
+            </div>
+            <input
+              className="blog-post__search-input"
+              placeholder="Search posts, tags and authors"
+              autoFocus
+            />
+            <button type="button" className="blog-post__search-cancel" onClick={() => setSearchOpen(false)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      </header>
+
+      <div className="blog-post__hero">
+        <div className="blog-post__hero-media">
+          <img src={post.heroImage} alt={post.title} loading="lazy" />
+        </div>
+        <div className="blog-post__hero-title">
+          <h1>{post.title}</h1>
+        </div>
+      </div>
+
+      <div className="blog-post__body">
+        <div className="blog-post__main">
+          <article className="blog-post__article" dangerouslySetInnerHTML={{ __html: post.bodyHtml }} />
+          <hr className="blog-post__sep" />
+          <div className="blog-post__share-row">
+            <div className="blog-post__post-tags">
+              <a href="/blog/tag/sex-worker-resources/" onClick={nav('/blog')}>Worker Resources</a>
+            </div>
+            <ul className="blog-post__share-icons">
+              <li><a className="blog-post__share-icon blog-post__share-icon--twitter" href={`https://twitter.com/share?text=${encodeURIComponent(post.title)}&url=${encodeURIComponent(`https://tryst.link/blog/${slug}/`)}`} target="_blank" rel="noreferrer" aria-label="Share on Twitter" title="Share on Twitter">
+                <svg viewBox="0 0 50 50" width="20" height="20" aria-hidden="true"><path d="M39.2 16.8c-1.1.5-2.2.8-3.5 1 1.2-.8 2.2-1.9 2.7-3.3-1.2.7-2.5 1.2-3.8 1.5-1.1-1.2-2.7-1.9-4.4-1.9-3.3 0-6.1 2.7-6.1 6.1 0 .5.1.9.2 1.4-5-.2-9.5-2.7-12.5-6.3-.5.7-.8 1.7-.8 2.8 0 2.1 1.1 4 2.7 5-1 0-1.9-.3-2.7-.8v.1c0 2.9 2.1 5.4 4.9 5.9-.5.1-1 .2-1.6.2-.4 0-.8 0-1.1-.1.8 2.4 3 4.2 5.7 4.2-2.1 1.6-4.7 2.6-7.5 2.6-.5 0-1 0-1.4-.1 2.4 1.9 5.6 2.9 9 2.9 11.1 0 17.2-9.2 17.2-17.2V20c1.2-.9 2.2-1.9 3-3.2z" fill="currentColor"/></svg>
+              </a></li>
+              <li><a className="blog-post__share-icon blog-post__share-icon--facebook" href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(`https://tryst.link/blog/${slug}/`)}`} target="_blank" rel="noreferrer" aria-label="Share on Facebook" title="Share on Facebook">
+                <svg viewBox="0 0 50 50" width="20" height="20" aria-hidden="true"><path d="M26 20v-3c0-1.3.3-2 2.4-2H31v-5h-4c-5 0-7 3.3-7 7v3h-4v5h4v15h6V25h4.4l.6-5h-5z" fill="currentColor"/></svg>
+              </a></li>
+              <li><a className="blog-post__share-icon blog-post__share-icon--linkedin" href={`https://www.linkedin.com/shareArticle?mini=true&url=${encodeURIComponent(`https://tryst.link/blog/${slug}/`)}&title=${encodeURIComponent(post.title)}`} target="_blank" rel="noreferrer" aria-label="Share on LinkedIn" title="Share on LinkedIn">
+                <svg viewBox="0 0 50 50" width="20" height="20" aria-hidden="true"><path d="M36.1 12H13.9c-1.1 0-1.9.8-1.9 1.9v22.2c0 1 .9 1.9 1.9 1.9h22.2c1.1 0 1.9-.8 1.9-1.9V13.9c0-1.1-.9-1.9-1.9-1.9zM20 34h-4V22h4v12zm-2-13.6c-1.3 0-2.4-1.1-2.4-2.4 0-1.3 1.1-2.4 2.4-2.4 1.3 0 2.4 1.1 2.4 2.4 0 1.3-1.1 2.4-2.4 2.4zM34 34h-4v-6c0-1.6-.4-3.2-2-3.2s-2 1.6-2 3.2v6h-4V22h4v1.4h.2c.5-1 1.8-1.8 3.3-1.8 3.7 0 4.5 2.4 4.5 5.4v7z" fill="currentColor"/></svg>
+              </a></li>
+              <li><a className="blog-post__share-icon blog-post__share-icon--pinterest" href={`http://pinterest.com/pin/create/button/?url=${encodeURIComponent(`https://tryst.link/blog/${slug}/`)}&media=${encodeURIComponent(post.heroImage)}&description=${encodeURIComponent(post.title)}`} target="_blank" rel="noreferrer" aria-label="Share on Pinterest" title="Share on Pinterest">
+                <svg viewBox="0 0 50 50" width="20" height="20" aria-hidden="true"><path d="M25 10c-8.3 0-15 6.7-15 15 0 6.4 4 11.8 9.5 14-.1-1.2-.2-3 .1-4.3.3-1.2 1.8-7.5 1.8-7.5s-.4-.9-.4-2.2c0-2.1 1.2-3.6 2.7-3.6 1.3 0 1.9 1 1.9 2.1 0 1.3-.8 3.2-1.2 5-.4 1.5.7 2.7 2.2 2.7 2.7 0 4.7-2.8 4.7-6.9 0-3.6-2.6-6.1-6.3-6.1-4.3 0-6.8 3.2-6.8 6.5 0 1.3.5 2.7 1.1 3.4.1.1.1.3.1.4-.1.5-.4 1.5-.4 1.7-.1.3-.2.3-.5.2-1.9-.9-3-3.6-3-5.8 0-4.7 3.4-9.1 9.9-9.1 5.2 0 9.2 3.7 9.2 8.7 0 5.2-3.3 9.3-7.8 9.3-1.5 0-2.9-.8-3.4-1.7 0 0-.8 2.9-.9 3.6-.3 1.3-1.3 2.9-1.9 3.9 1.4.5 2.9.7 4.4.7 8.3 0 15-6.7 15-15s-6.7-15-15-15z" fill="currentColor"/></svg>
+              </a></li>
+              <li><a className="blog-post__share-icon blog-post__share-icon--email" href={`mailto:?subject=${encodeURIComponent(post.title)}&body=${encodeURIComponent(`https://tryst.link/blog/${slug}/`)}`} aria-label="Share via Email" title="Share via Email">
+                <svg viewBox="0 0 50 50" width="20" height="20" aria-hidden="true"><path d="M31.796 24.244l9.97 9.97-1.415 1.414-9.97-9.97z" fill="currentColor"/><path d="M18.278 24.287l1.414 1.414-9.9 9.9-1.414-1.41z" fill="currentColor"/><path d="M25 29.9c-1.5 0-3.1-.6-4.2-1.8L8.3 15.7l1.4-1.4 12.5 12.5c1.6 1.6 4.1 1.6 5.7 0l12.5-12.5 1.4 1.4-12.6 12.5c-1.1 1.1-2.7 1.7-4.2 1.7z" fill="currentColor"/><path d="M39 38H11c-1.7 0-3-1.3-3-3V15c0-1.7 1.3-3 3-3h28c1.7 0 3 1.3 3 3v20c0 1.7-1.3 3-3 3zM11 14c-.6 0-1 .4-1 1v20c0 .6.4 1 1 1h28c.6 0 1-.4 1-1V15c0-.6-.4-1-1-1H11z" fill="currentColor"/></svg>
+              </a></li>
+              <li><button type="button" className="blog-post__share-icon blog-post__share-icon--clipboard" aria-label="Copy link" title="Copy link" onClick={() => { void navigator.clipboard?.writeText(`https://tryst.link/blog/${slug}/`) }}>
+                <svg viewBox="0 0 50 50" width="20" height="20" aria-hidden="true"><path d="M24 30.2c0 .2.1.5.1.8 0 1.4-.5 2.6-1.5 3.6l-2 2c-1 1-2.2 1.5-3.6 1.5-2.8 0-5.1-2.3-5.1-5.1 0-1.4.5-2.6 1.5-3.6l2-2c1-1 2.2-1.5 3.6-1.5.3 0 .5 0 .8.1l1.5-1.5c-.7-.3-1.5-.4-2.3-.4-1.9 0-3.6.7-4.9 2l-2 2c-1.3 1.3-2 3-2 4.9 0 3.8 3.1 6.9 6.9 6.9 1.9 0 3.6-.7 4.9-2l2-2c1.3-1.3 2-3 2-4.9 0-.8-.1-1.6-.4-2.3L24 30.2z" fill="currentColor"/><path d="M33 10.1c-1.9 0-3.6.7-4.9 2l-2 2c-1.3 1.3-2 3-2 4.9 0 .8.1 1.6.4 2.3l1.5-1.5c0-.2-.1-.5-.1-.8 0-1.4.5-2.6 1.5-3.6l2-2c1-1 2.2-1.5 3.6-1.5 2.8 0 5.1 2.3 5.1 5.1 0 1.4-.5 2.6-1.5 3.6l-2 2c-1 1-2.2 1.5-3.6 1.5-.3 0-.5 0-.8-.1l-1.5 1.5c.7.3 1.5.4 2.3.4 1.9 0 3.6-.7 4.9-2l2-2c1.3-1.3 2-3 2-4.9 0-3.8-3.1-6.9-6.9-6.9z" fill="currentColor"/><path d="M20 31c-.3 0-.5-.1-.7-.3-.4-.4-.4-1 0-1.4l10-10c.4-.4 1-.4 1.4 0s.4 1 0 1.4l-10 10c-.2.2-.4.3-.7.3z" fill="currentColor"/></svg>
+              </button></li>
+            </ul>
+          </div>
+          <hr className="blog-post__sep" />
+        </div>
+        <aside className="blog-post__sidebar">
+          <div className="blog-post__widget blog-post__widget--author">
+            <a href="/blog" className="blog-post__widget-avatar" onClick={nav('/blog')} aria-hidden="true" tabIndex={-1}>
+              <img src="https://tryst-blog-assets.a4cdn.org/2021/07/IMG_6475.jpeg" alt="Tryst Team" width={88} height={88} />
+            </a>
+            <h3 className="blog-post__widget-author-name">
+              <a href="/blog" onClick={nav('/blog')}>Tryst Team</a>
+            </h3>
+            <p className="blog-post__widget-author-bio">The team that brings you Tryst!</p>
+          </div>
+
+          <div className="blog-post__widget">
+            <h3 className="blog-post__widget-title">Recent Posts</h3>
+            <ol className="blog-post__teasers">
+              {[
+                { href: '/blog/a-tryst-with-chicago-domme-alice/', title: 'A Tryst With Chicago Domme Alice', date: '18.Dec.2026', img: 'https://tryst-blog-assets.a4cdn.org/2026/11/alice-1.png' },
+                { href: '/blog/d17-where-to-go-to-call-out-violence-against-sex-workers-together/', title: 'D17: Where to Go to Call Out Violence Against Sex Workers, Together', date: '14.Dec.2026', img: 'https://tryst-blog-assets.a4cdn.org/2026/12/D17_2024.png' },
+                { href: '/blog/survival-sex-work-and-choice/', title: 'Survival, Sex Work, and Choice', date: '10.Dec.2026', img: 'https://tryst-blog-assets.a4cdn.org/2026/11/Copy-of-Survival--Sex-Work-and-Choice.jpeg' },
+                { href: '/blog/how-sex-work-changed-the-way-i-think-about-love-and-relationships/', title: 'How Sex Work Changed the Way I Think About Love and Relationships', date: '02.Dec.2026', img: 'https://tryst-blog-assets.a4cdn.org/2026/09/How_Sex_Work_Changed_the_Way_I_Think_about_Love_and_Relationships.JPG' },
+                { href: '/blog/a-tryst-with-new-york-domme-dahlia-damoiselle/', title: 'A Tryst With New York Domme Dahlia Damoiselle', date: '27.Nov.2026', img: 'https://tryst-blog-assets.a4cdn.org/2026/11/A-Tryst-With-New-York-BDSM-Practitioner-Dahlia-Damoiselle.png' },
+              ].map(t => (
+                <li key={t.href} className="blog-post__teaser">
+                  <a href={t.href} onClick={nav(t.href)} className="blog-post__teaser-link">
+                    <div className="blog-post__teaser-content">
+                      <h4 className="blog-post__teaser-title">{t.title}</h4>
+                      <time className="blog-post__teaser-date">{t.date}</time>
+                    </div>
+                    <div className="blog-post__teaser-media">
+                      <img src={t.img} alt="" width={64} height={48} loading="lazy" />
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </div>
+
+          <div className="blog-post__widget">
+            <h3 className="blog-post__widget-title">Tags</h3>
+            <div className="blog-post__widget-tags">
+              {[
+                ['a-tryst-about-town', 'A Tryst About Town'],
+                ['a-tryst-with', 'A Tryst With...'],
+                ['advocacy', 'Advocacy'],
+                ['allyship-resources', 'Allyship Resources'],
+                ['articles', 'Articles'],
+                ['ask-ada', 'Ask Ada'],
+                ['ask-andre', 'Ask Andre'],
+                ['bdsm', 'BDSM'],
+                ['bipoc', 'BIPOC'],
+                ['black-liberation', 'Black Liberation'],
+                ['client-resources', 'Client Resources'],
+                ['community-updates', 'Community Updates'],
+                ['culture', 'Culture'],
+                ['disability', 'Disability'],
+                ['discrimination', 'Discrimination'],
+                ['editors-note', 'Editors Note'],
+                ['escort-etiquette', 'Escort Etiquette'],
+                ['events', 'Events'],
+                ['feminism', 'Feminism'],
+                ['fiction', 'Fiction'],
+                ['gender', 'Gender'],
+                ['good-client-guide', 'Good Client Guide'],
+                ['history', 'History'],
+                ['hobby-whores', 'Hobby Whores'],
+                ['hoes-odes', "Hoe's Odes"],
+                ['interviews', 'Interviews'],
+                ['labour-rights', 'Labour Rights'],
+                ['lgbtqia', 'LGBTQIA+'],
+                ['migration', 'Migration'],
+                ['news', 'News'],
+                ['old-pros', 'Old Pros'],
+                ['opinion', 'Opinion'],
+                ['parenthood', 'Parenthood'],
+                ['personal-essay', 'Personal Essay'],
+                ['poetry', 'Poetry'],
+                ['politics', 'Politics'],
+                ['porn', 'Porn'],
+                ['recipes', 'Recipes'],
+                ['relationships', 'Relationships'],
+                ['reviews', 'Reviews'],
+                ['scarlet-letters', 'Scarlet Letters'],
+                ['series', 'Series'],
+                ['sex-ed', 'Sex Ed'],
+                ['sex-education', 'Sex Education'],
+                ['sex-industry-book-club', 'Sex Industry Book Club'],
+                ['sex-work-in-the-city', 'Sex Work In The City'],
+                ['sex-worker-saturday', 'Sex Worker Saturday'],
+                ['site-updates', 'Site Updates'],
+                ['sluts-for-security', 'Sluts for Security'],
+                ['tech', 'Tech'],
+                ['the-bottom-line', 'The Bottom Line'],
+                ['the-moment-i-knew', 'The Moment I Knew'],
+                ['trans', 'Trans'],
+                ['whore-and-tell', 'Whore and Tell'],
+                ['sex-worker-resources', 'Worker Resources'],
+              ].map(([slug, label]) => (
+                <a key={slug} href={`/blog/tag/${slug}/`} onClick={nav('/blog')}>{label}</a>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <section className="blog-post__related">
+        <h3 className="blog-post__related-title">You Might Be Interested In</h3>
+        <div className="blog-post__related-grid">
+          {[
+            { href: '/blog/sex-work-grifters-and-escort-courses/', title: 'Sex Work Grifters and Escort Courses', date: '16.Oct.2026', author: 'Misty Wren', tag: 'Articles', tagSlug: 'articles', img: 'https://tryst-blog-assets.a4cdn.org/2026/09/Sex_Work_Grifters_And_Escort_Courses.png' },
+            { href: '/blog/handle-ya-biz-what-sex-work-taught-me-about-running-a-business/', title: 'Handle Ya Biz: What Sex Work Taught Me About Running a Business', date: '06.Oct.2026', author: 'Gdx. Mona Notte', tag: 'Articles', tagSlug: 'articles', img: 'https://tryst-blog-assets.a4cdn.org/2026/09/Handle_Ya_Biz-1.png' },
+            { href: '/blog/sex-work-in-economic-downturns/', title: 'Sex Work in Economic Downturns', date: '27.Aug.2026', author: 'Misty Wren', tag: 'Articles', tagSlug: 'articles', img: 'https://tryst-blog-assets.a4cdn.org/2026/08/Sex_Work_In_Economic_Downturns.png' },
+          ].map(card => (
+            <article key={card.href} className="blog-post__related-card">
+              <a href={card.href} className="blog-post__related-media" onClick={nav(card.href)} aria-hidden="true" tabIndex={-1}>
+                <img src={card.img} alt="" loading="lazy" />
+              </a>
+              <div className="blog-post__related-content">
+                <div className="blog-post__related-tag">
+                  <a href={`/blog/tag/${card.tagSlug}/`} onClick={nav('/blog')}>{card.tag}</a>
+                </div>
+                <h3 className="blog-post__related-cardtitle">
+                  <a href={card.href} onClick={nav(card.href)}>{card.title}</a>
+                </h3>
+                <div className="blog-post__related-meta">
+                  <time>{card.date}</time>
+                  <span className="blog-post__related-author">/ <a href="/blog" onClick={nav('/blog')}>{card.author}</a></span>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <footer className="blog-post__footer">
+        <div className="blog-post__footer-tags">
+          <p className="blog-post__footer-heading">Tags</p>
+          <ul>
+            {[
+              ['a-tryst-about-town', 'A Tryst About Town'],
+              ['a-tryst-with', 'A Tryst With...'],
+              ['advocacy', 'Advocacy'],
+              ['allyship-resources', 'Allyship Resources'],
+              ['articles', 'Articles'],
+              ['ask-ada', 'Ask Ada'],
+              ['ask-andre', 'Ask Andre'],
+              ['bdsm', 'BDSM'],
+              ['bipoc', 'BIPOC'],
+              ['black-liberation', 'Black Liberation'],
+              ['client-resources', 'Client Resources'],
+              ['community-updates', 'Community Updates'],
+              ['culture', 'Culture'],
+              ['disability', 'Disability'],
+              ['discrimination', 'Discrimination'],
+              ['editors-note', 'Editors Note'],
+              ['escort-etiquette', 'Escort Etiquette'],
+              ['events', 'Events'],
+              ['feminism', 'Feminism'],
+              ['fiction', 'Fiction'],
+              ['gender', 'Gender'],
+              ['good-client-guide', 'Good Client Guide'],
+              ['history', 'History'],
+              ['hobby-whores', 'Hobby Whores'],
+              ['hoes-odes', "Hoe's Odes"],
+              ['interviews', 'Interviews'],
+              ['labour-rights', 'Labour Rights'],
+              ['lgbtqia', 'LGBTQIA+'],
+              ['migration', 'Migration'],
+              ['news', 'News'],
+              ['old-pros', 'Old Pros'],
+              ['opinion', 'Opinion'],
+              ['parenthood', 'Parenthood'],
+              ['personal-essay', 'Personal Essay'],
+              ['poetry', 'Poetry'],
+              ['politics', 'Politics'],
+              ['porn', 'Porn'],
+              ['recipes', 'Recipes'],
+              ['relationships', 'Relationships'],
+              ['reviews', 'Reviews'],
+              ['scarlet-letters', 'Scarlet Letters'],
+              ['series', 'Series'],
+              ['sex-ed', 'Sex Ed'],
+              ['sex-education', 'Sex Education'],
+              ['sex-industry-book-club', 'Sex Industry Book Club'],
+              ['sex-work-in-the-city', 'Sex Work In The City'],
+              ['sex-worker-saturday', 'Sex Worker Saturday'],
+              ['site-updates', 'Site Updates'],
+              ['sluts-for-security', 'Sluts for Security'],
+              ['tech', 'Tech'],
+              ['the-bottom-line', 'The Bottom Line'],
+              ['the-moment-i-knew', 'The Moment I Knew'],
+              ['trans', 'Trans'],
+              ['whore-and-tell', 'Whore and Tell'],
+              ['sex-worker-resources', 'Worker Resources'],
+            ].map(([slug, label]) => (
+              <li key={slug}><a href={`/blog/tag/${slug}/`} onClick={nav('/blog')}>{label}</a></li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="blog-post__footer-bottom">
+          <div className="blog-post__footer-copy">
+            © 2026 Tryst.link Blog – Published with{' '}
+            <a href="https://ghost.org" target="_blank" rel="noreferrer">Ghost</a> &{' '}
+            <a href="https://aspirethemes.com/themes/nubia" target="_blank" rel="noreferrer">Nubia</a>
+          </div>
+          <ul className="blog-post__footer-social">
+            <li>
+              <a href="https://x.com/wearetryst" aria-label="Twitter" target="_blank" rel="noreferrer">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 50 50" width="25" height="25" fill="currentColor" aria-hidden="true">
+                  <path d="M39.2 16.8c-1.1.5-2.2.8-3.5 1 1.2-.8 2.2-1.9 2.7-3.3-1.2.7-2.5 1.2-3.8 1.5-1.1-1.2-2.7-1.9-4.4-1.9-3.3 0-6.1 2.7-6.1 6.1 0 .5.1.9.2 1.4-5-.2-9.5-2.7-12.5-6.3-.5.7-.8 1.7-.8 2.8 0 2.1 1.1 4 2.7 5-1 0-1.9-.3-2.7-.8v.1c0 2.9 2.1 5.4 4.9 5.9-.5.1-1 .2-1.6.2-.4 0-.8 0-1.1-.1.8 2.4 3 4.2 5.7 4.2-2.1 1.6-4.7 2.6-7.5 2.6-.5 0-1 0-1.4-.1 2.4 1.9 5.6 2.9 9 2.9 11.1 0 17.2-9.2 17.2-17.2V20c1.2-.9 2.2-1.9 3-3.2z" />
+                </svg>
+              </a>
+            </li>
+          </ul>
+        </div>
+      </footer>
+    </section>
+  )
 }
 
 function MembershipsPage() {
@@ -2622,55 +4920,80 @@ function MembershipsPage() {
   )
 }
 
-function BeginningsPage() {
+function BeginningsPage({ go }: { go: (path: string) => void }) {
+  const nav = (path: string) => (e: ReactMouseEvent) => {
+    e.preventDefault()
+    go(path)
+  }
   return (
-    <>
-      <section className="beginnings">
-        <div className="wrap-1320">
-          <div className="beginnings__head">
-            <div className="beginnings__logo" aria-hidden="true" />
+    <section className="trystfaq">
+      <div className="trystfaq__hero trystfaq__hero--about">
+        <div className="trystfaq__container">
+          <div className="trystfaq__hero-row">
+            <img
+              className="trystfaq__about-logo"
+              src="https://discovery.tryst.a4cdn.org/packs/static/images/logo-light-1388b98717b640b030d3.svg"
+              alt="Tryst.link"
+            />
             <h1>The beginnings of Tryst</h1>
           </div>
-          <div className="beginnings__lead">
+        </div>
+      </div>
+
+      <div className="trystfaq__band trystfaq__band--about-lead">
+        <div className="trystfaq__container">
+          <div className="trystfaq__about-lead">
             <p>
-              We are a platform which puts escorts, BDSM, massage providers, and adult entertainers first. We include all genders
-              and demographics, provide fair pricing, and focus on continual development. Sex Workers across the globe needed a
-              new, reliable, and better <L>Backpage alternative</L>, so we stepped in.
+              We are a platform which puts escorts, BDSM, massage providers, and adult entertainers first. We include all
+              genders and demographics, provide fair pricing, and focus on continual development. Sex Workers across the globe
+              needed a new, reliable, and better{' '}
+              <a href="/blog/best-backpage-alternatives-that-real-escorts-actually-use-written-by-an-escort/" onClick={nav('/blog/best-backpage-alternatives-that-real-escorts-actually-use-written-by-an-escort/')}>
+                Backpage alternative
+              </a>, so we stepped in.
             </p>
             <p>
-              We believe in being part of change in the sex industry in digital spaces. The internet has been a great boon for sex
-              workers throughout the world, giving most the ability to work independently. This has dramatically decreased the
-              risk of exploitation from third parties. Our research and experience in sex work has lead us to three main goals.
+              We believe in being part of change in the sex industry in digital spaces. The internet has been a great boon for
+              sex workers throughout the world, giving most the ability to work independently. This has dramatically decreased
+              the risk of exploitation from third parties. Our research and experience in sex work has lead us to three main
+              goals.
             </p>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section className="band band--tint goals">
-        <div className="wrap-1320">
-          <h2>What are we trying to achieve?</h2>
-          <div className="goals__grid">
-            {beginningsGoals.map((goal, i) => (
-              <div className={`goals__cell${i === 2 ? ' goals__cell--center' : ''}`} key={goal.title}>
-                <div className="panel panel--tint">
-                  <h3>{goal.title}</h3>
-                  <p className="panel__p">{goal.body}</p>
-                </div>
+      <div className="trystfaq__band trystfaq__band--tint">
+        <div className="trystfaq__container">
+          <h2 className="trystfaq__section-title">What are we trying to achieve?</h2>
+          <div className="trystfaq__grid">
+            <article className="trystfaq__card">
+              <h3>Bring the overall cost of advertising down for sex workers</h3>
+              <div className="trystfaq__body">
+                <p>Part of our aim with Tryst, is to build a platform which allows sex workers of all financial standings to access clients. To execute this thus far we are offering a free plan which is manually verified with access to features like available now. We have also structured our memberships to be non exploitative and significantly less expensive than any other large verified platform.</p>
               </div>
-            ))}
+            </article>
+            <article className="trystfaq__card">
+              <h3>Provide a platform which helps cater to all genders and demographics</h3>
+              <div className="trystfaq__body">
+                <p>We have developed an affirmative action policy to prioritise the employment of marginalised communities. Our team is diverse, supportive of one another and committed to the platform. Where we are lacking experience, we endeavour to always consult with workers from relevant communities.</p>
+              </div>
+            </article>
+            <article className="trystfaq__card">
+              <h3>Help fund organisations fighting for sex workers rights, the decriminalisation of sex work, and against exploitation and human trafficking in the sex industry</h3>
+              <div className="trystfaq__body">
+                <p>Millions of sex workers and victims of human trafficking across the world are suffering under the criminalisation of sex work. Sex workers are often the closest contacts to trafficking victims and choose not to report out of fear for their own safety. If sex work was decriminalised, these victims would not only be easier to find and help but it would drastically reduce the amount of violence and abuse directed towards sex workers. We are dedicated to financially backing the organisations involved in fighting for the rights and lives of sex workers and trafficking victims and have thus far financially and/or technically supported over 20 organisations. We also support forward thinking digital rights advocates and others whose values align with our own.</p>
+              </div>
+            </article>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section className="band">
-        <div className="artwork artwork--pad">
-          <div className="artwork__media" aria-hidden="true" />
-          <p className="artwork__credit">
-            Artwork by <L>Exotic Cancer</L>
-          </p>
-        </div>
-      </section>
-    </>
+      <div className="trystfaq__artwork">
+        <div className="trystfaq__artwork-image" aria-hidden="true" />
+        <p className="trystfaq__artwork-credit">
+          Artwork by <a href="https://www.exoticcancer.com" target="_blank" rel="noreferrer">Exotic Cancer</a>
+        </p>
+      </div>
+    </section>
   )
 }
 
@@ -2710,6 +5033,16 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.page, route.category, route.pageNumber])
 
+  // Pre-apply city filter from URLs like /us/escorts/washington/seattle
+  useEffect(() => {
+    if (route.page === 'search' && route.city) {
+      const next = { ...emptyFilters, city: route.city }
+      setFilters(next)
+      setAppliedFilters(next)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.page, route.city])
+
   const go = useCallback((path: string) => {
     window.history.pushState({}, '', path)
     setRoute(routeFromPath(path + (path.includes('?') ? '' : window.location.search)))
@@ -2720,6 +5053,40 @@ export default function App() {
     const onPopState = () => setRoute(routeFromPath(window.location.pathname + window.location.search))
     window.addEventListener('popstate', onPopState)
     return () => window.removeEventListener('popstate', onPopState)
+  }, [])
+
+  // Global Header hide-on-scroll-down / show-on-scroll-up.
+  // Toggles --beeline-top CSS variable that .beeline { top: var(--beeline-top) } reads.
+  useEffect(() => {
+    let prevY = window.scrollY
+    let ticking = false
+    const root = document.documentElement
+    const update = () => {
+      const curY = window.scrollY
+      const atTop = curY < 80
+      const scrollingDown = curY > prevY + 2
+      const scrollingUp = curY < prevY - 2
+      if (atTop) {
+        root.style.setProperty('--beeline-top', '0')
+      } else if (scrollingDown) {
+        root.style.setProperty('--beeline-top', 'calc(var(--header-height, 64px) * -1)')
+      } else if (scrollingUp) {
+        root.style.setProperty('--beeline-top', '0')
+      }
+      prevY = curY
+      ticking = false
+    }
+    const onScroll = () => {
+      if (!ticking) {
+        requestAnimationFrame(update)
+        ticking = true
+      }
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      root.style.setProperty('--beeline-top', '0')
+    }
   }, [])
 
   const openProfileId = useCallback((id: number) => {
@@ -2744,15 +5111,27 @@ export default function App() {
       const label = searchTitles[route.category || ''] ?? 'Search for providers'
       title = `${label} | ${suffix}`
     }
-    else if (route.page === 'profile') title = `${profile.name} | ${suffix}`
+    else if (route.page === 'profile') {
+      const p = route.profileHref
+        ? profilesByHref.get(route.profileHref)
+        : route.profileId ? profilesById.get(route.profileId) : undefined
+      title = p ? `${p.name} | ${suffix}` : suffix
+    }
     else if (route.page === 'locations') title = `Tryst around the world | ${suffix}`
     else if (route.page === 'memberships') title = `Memberships | ${suffix}`
     else if (route.page === 'blog') title = `Blog | ${suffix}`
     else if (route.page === 'client-guide') title = `Client Resources | ${suffix}`
     else if (route.page === 'sex-work-faq') title = `Sex work FAQ | ${suffix}`
+    else if (route.page === 'faq') title = `Frequently Asked Questions | ${suffix}`
+    else if (route.page === 'kb') title = 'Tryst Knowledge Base'
+    else if (route.page === 'social') title = `Finding Tryst.link Online | ${suffix}`
+    else if (route.page === 'legal') {
+      const legal = LEGAL_PAGES[route.legalSlug || '']
+      title = `${legal?.title || 'Legal'} | ${suffix}`
+    }
     else if (route.page === 'beginnings') title = `About | ${suffix}`
     document.title = title
-  }, [route, profile])
+  }, [route])
 
   useEffect(() => {
     if (!notice) return
@@ -2856,7 +5235,9 @@ export default function App() {
       'more-recent': 'Recently active escorts',
       'all-escorts': 'All escorts',
     }
-    const categoryTitle = categoryTitles[route.category || ''] ?? ''
+    const categoryTitle = route.city
+      ? `${route.city} escorts`
+      : categoryTitles[route.category || ''] ?? ''
     // Cosmetic totals that match tryst.link's live numbers (we scraped a subset).
     // Only shown when no filter is applied; once the user narrows the search,
     // the real filtered count takes over.
@@ -2892,9 +5273,11 @@ export default function App() {
         onOpen={openProfileId}
         onPage={next => {
           setPage(next)
-          const base = route.category === 'all-escorts'
-            ? '/escorts'
-            : route.category ? `/search/${route.category}` : '/search'
+          const base = route.city
+            ? window.location.pathname
+            : route.category === 'all-escorts'
+              ? '/escorts'
+              : route.category ? `/search/${route.category}` : '/search'
           window.history.pushState({}, '', next === 1 ? base : `${base}?page=${next}`)
           window.scrollTo({ top: 0 })
         }}
@@ -2945,21 +5328,31 @@ export default function App() {
     )
   } else if (route.page === 'sex-work-faq') {
     main = <SexWorkFaqPage go={go} onNotice={setNotice} />
+  } else if (route.page === 'faq') {
+    main = <FaqPage go={go} />
+  } else if (route.page === 'kb') {
+    main = <KbPage go={go} />
+  } else if (route.page === 'social') {
+    main = <SocialPage />
+  } else if (route.page === 'legal') {
+    main = <LegalPage slug={route.legalSlug || ''} />
   } else if (route.page === 'beginnings') {
-    main = <BeginningsPage />
+    main = <BeginningsPage go={go} />
   } else if (route.page === 'locations') {
     main = <LocationsPage go={go} />
   } else if (route.page === 'memberships') {
     main = <MembershipsPage />
+  } else if (route.page === 'blog-post') {
+    main = <BlogPostPage slug={route.slug || ''} go={go} />
   }
 
   return (
     <div className="site">
-      {!['blog', 'client-guide'].includes(route.page) && (
+      {!['blog', 'client-guide', 'blog-post', 'kb'].includes(route.page) && (
         <Header go={go} />
       )}
-      <main className={['blog', 'client-guide'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
-      {!['blog', 'client-guide'].includes(route.page) && (
+      <main className={['blog', 'client-guide', 'blog-post', 'kb'].includes(route.page) ? undefined : 'body-top'}>{main}</main>
+      {!['blog', 'client-guide', 'blog-post', 'kb'].includes(route.page) && (
         <Footer go={go} gender={filters.gender} onChangeGender={changeGender} />
       )}
 

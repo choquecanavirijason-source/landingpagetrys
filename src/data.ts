@@ -268,8 +268,30 @@ export const footerNav = [
   },
 ]
 
-export const footerCities = [
-  'Melbourne escorts', 'Sydney escorts', 'Brisbane escorts', 'Perth escorts',
-  'Canberra escorts', 'Gold Coast escorts', 'Adelaide escorts', 'Newcastle escorts',
-  'Sunshine Coast escorts', 'Byron Bay escorts', 'Hobart escorts',
+export type FooterCity = { label: string; href: string }
+export const footerCities: FooterCity[] = [
+  { label: 'New York escorts',        href: '/us/escorts/new-york/new-york' },
+  { label: 'Los Angeles escorts',     href: '/us/escorts/california/los-angeles' },
+  { label: 'Las Vegas escorts',       href: '/us/escorts/nevada/las-vegas' },
+  { label: 'Chicago escorts',         href: '/us/escorts/illinois/chicago' },
+  { label: 'Dallas escorts',          href: '/us/escorts/texas/dallas' },
+  { label: 'Houston escorts',         href: '/us/escorts/texas/houston' },
+  { label: 'San Francisco escorts',   href: '/us/escorts/california/san-francisco' },
+  { label: 'Atlanta escorts',         href: '/us/escorts/georgia/atlanta' },
+  { label: 'Miami escorts',           href: '/us/escorts/florida/miami' },
+  { label: 'Manhattan escorts',       href: '/us/escorts/new-york/manhattan' },
+  { label: 'San Diego escorts',       href: '/us/escorts/california/san-diego' },
+  { label: 'Austin escorts',          href: '/us/escorts/texas/austin' },
+  { label: 'Phoenix escorts',         href: '/us/escorts/arizona/phoenix' },
+  { label: 'Denver escorts',          href: '/us/escorts/colorado/denver' },
+  { label: 'Seattle escorts',         href: '/us/escorts/washington/seattle' },
+  { label: 'Washington DC escorts',   href: '/us/escorts/district-of-columbia/washington-dc' },
+  { label: 'Boston escorts',          href: '/us/escorts/massachusetts/boston' },
+  { label: 'Portland escorts',        href: '/us/escorts/oregon/portland' },
+  { label: 'Philadelphia escorts',    href: '/us/escorts/pennsylvania/philadelphia' },
+  { label: 'Minneapolis escorts',     href: '/us/escorts/minnesota/minneapolis' },
+  { label: 'Fort Lauderdale escorts', href: '/us/escorts/florida/fort-lauderdale' },
+  { label: 'Tampa escorts',           href: '/us/escorts/florida/tampa' },
+  { label: 'Sacramento escorts',      href: '/us/escorts/california/sacramento' },
+  { label: 'Orlando escorts',         href: '/us/escorts/florida/orlando' },
 ]
