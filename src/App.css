@@ -2495,28 +2495,36 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 .footer__logos {
   min-height: 72px;
   display: flex;
+  align-items: flex-end;
+  gap: 0;
+}
+
+.footer__logos a {
+  display: inline-flex;
   align-items: center;
-  gap: 24px;
+  line-height: 0;
 }
 
 .footer__logos .footer--logo {
   height: 70px;
   width: auto;
+  vertical-align: middle;
 }
 
 .footer__logos .footer--a4 {
   height: 40px;
   width: auto;
-  margin-top: 2rem;
+  vertical-align: middle;
 }
 
 @media (max-width: 767.98px) {
   .footer__logos {
     flex-wrap: wrap;
-    gap: 16px;
+    align-items: center;
+    gap: 0;
   }
   .footer__logos .footer--logo { height: 44px; }
-  .footer__logos .footer--a4 { height: 28px; margin-top: 0; }
+  .footer__logos .footer--a4 { height: 28px; margin-left: 2rem; }
 }
 
 .footer__prefs {

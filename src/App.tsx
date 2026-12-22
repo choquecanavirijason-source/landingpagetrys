@@ -1592,16 +1592,20 @@ function Footer({
         <div className="footer__top">
           <div className="footer__brand">
             <div className="footer__logos">
-              <img
-                className="footer--logo"
-                alt="Tryst.link"
-                src="https://discovery.tryst.a4cdn.org/packs/static/images/logo-dark-8e6535aacea5e45e9daa.svg"
-              />
-              <img
-                className="footer--a4"
-                alt="Assembly Four"
-                src="https://discovery.tryst.a4cdn.org/packs/static/images/a4-project-7aa67929cda298dae2ec.svg"
-              />
+              <a href="/" title="Tryst Website" onClick={nav(go, '/')}>
+                <img
+                  className="footer--logo"
+                  alt="Tryst.link"
+                  src="https://discovery.tryst.a4cdn.org/packs/static/images/logo-dark-8e6535aacea5e45e9daa.svg"
+                />
+              </a>
+              <a href="https://assemblyfour.com/" target="_blank" rel="noreferrer">
+                <img
+                  className="footer--a4"
+                  alt="Assembly Four"
+                  src="https://discovery.tryst.a4cdn.org/packs/static/images/a4-project-7aa67929cda298dae2ec.svg"
+                />
+              </a>
             </div>
             {!compact && (
             <div className="footer__prefs">
