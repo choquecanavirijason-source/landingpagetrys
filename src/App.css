@@ -6954,6 +6954,150 @@ button.profile__badge:hover { color: var(--red); }
   color: #6c757d;
   text-align: left;
 }
+
+/* ====================================================================
+   Sign up (/sign_up) — minimal landing
+   ================================================================= */
+.signup {
+  min-height: 100vh;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 5rem 1rem 4rem;
+  margin-bottom: -76px; /* cancel the body's bottom-padding reserved for the mobile footer nav, which is hidden here */
+  font-family: Cabin, Helvetica, Arial, sans-serif;
+  color: rgb(38, 49, 60);
+  background-color: #f4f6f8; /* --honeycomb-blackcurrant-000 */
+}
+@media (min-width: 48em) {
+  .signup { padding-top: 7rem; }
+}
+.signup__wrap {
+  width: 100%;
+  max-width: 1650px;
+  margin: 0 auto;
+}
+.signup__hero {
+  max-width: 140px;
+  margin: 0 auto 1rem;
+}
+.signup__hero svg,
+.signup__hero img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.signup__title {
+  text-align: center;
+  font-size: 2rem;
+  font-weight: 700;
+  margin: 0 0 3.25rem;
+  line-height: 1.2;
+  color: rgb(38, 49, 60);
+}
+@media (min-width: 48em) {
+  .signup__title { font-size: 2.625rem; }
+}
+.signup__card {
+  background: #fff;
+  border: 1px solid #ecf0f1;
+  border-radius: 0.5rem;
+  padding: 2rem;
+}
+@media (min-width: 48em) {
+  .signup__card { padding: 3rem; }
+}
+/* Responsive: card flush with viewport (no border/radius), hero gray above */
+@media (max-width: 47.99em) {
+  .signup {
+    padding: 0 0 2rem;
+    align-items: stretch;
+  }
+  .signup__wrap {
+    display: flex;
+    flex-direction: column;
+    min-height: 100%;
+  }
+  .signup__hero {
+    max-width: 150px;
+    margin: 2.5rem auto 1rem;
+  }
+  .signup__title {
+    margin: 0 0 2rem;
+    padding: 0 1rem;
+  }
+  .signup__card {
+    border: 0;
+    border-radius: 0;
+    border-top: 1px solid #ecf0f1;
+    padding: 2rem 2.5rem;
+    margin: 0 -1rem;
+    flex: 1;
+  }
+  .signup__card p {
+    font-size: 0.9375rem !important;
+    text-align: left;
+  }
+  .signup__btn { font-size: 0.875rem !important; padding: 0.5rem 1rem; }
+  .signup__caption { font-size: 1.40625rem !important; text-align: center !important; }
+}
+.signup__card p {
+  margin: 0 0 1rem;
+  font-size: 1.1875rem;
+  line-height: 1.6;
+}
+.signup__card p:nth-of-type(2) {
+  margin-bottom: 2rem;
+}
+.signup__card a {
+  color: rgb(38, 49, 60);
+  text-decoration: underline;
+  text-decoration-color: #d7282f;
+  text-underline-offset: 2px;
+  transition: color 0.2s;
+}
+.signup__card a:hover { color: #d7282f; }
+.signup__cta-row {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 2rem;
+  margin-top: 1rem;
+}
+@media (min-width: 64em) {
+  .signup__cta-row { grid-template-columns: repeat(2, 1fr); }
+}
+.signup__cta-col {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.signup__btn {
+  display: block;
+  width: 100%;
+  padding: 0.625rem 1.5rem;
+  background: #d7282f;
+  color: #fff !important;
+  border: 0;
+  border-radius: 0.5rem;
+  text-align: center;
+  text-decoration: none !important;
+  font-weight: 500;
+  font-size: 1.0625rem;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.signup__btn:hover {
+  background: #b1212b;
+  color: #fff !important;
+}
+.signup__caption {
+  text-align: center;
+  font-size: 1.0625rem;
+  color: #6c757d;
+  margin: 0.75rem 0 0;
+  line-height: 1.5;
+}
 .trystfaq__band {
   padding: 3rem 0;
 }
