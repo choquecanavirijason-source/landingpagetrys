@@ -769,6 +769,7 @@ function ProfileList({
   spaced = false,
   emptyMessage,
   onReset,
+  onHide,
 }: {
   title: string
   items: Profile[]
@@ -779,6 +780,7 @@ function ProfileList({
   spaced?: boolean
   emptyMessage?: string
   onReset?: () => void
+  onHide?: (id: number) => void
 }) {
   return (
     <section className={`plist${spaced ? ' plist--spaced' : ''}`}>
@@ -814,6 +816,7 @@ function ProfileList({
                     saved={saved.includes(profile.id)}
                     onToggleSave={() => onToggleSave(profile.id)}
                     onOpen={() => onOpen(profile.id)}
+                    onHide={onHide}
                   />
                 </div>
               ))}
@@ -5321,6 +5324,28 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [route.page, route.city])
 
+  // Pre-apply gender filter from URLs like /search/male, /search/female, …
+  useEffect(() => {
+    if (route.page !== 'search') return
+    const slug = route.category
+    const slugToGender: Record<string, string> = {
+      female: 'Female',
+      male: 'Male',
+      'non-binary': 'Non-binary',
+      trans: 'Trans Only',
+    }
+    if (slug && slugToGender[slug]) {
+      const gender = slugToGender[slug]
+      const sync = (current: Filters): Filters =>
+        current.genders.length === 1 && current.genders[0] === gender
+          ? current
+          : { ...current, genders: [gender], gender, genderPicked: true }
+      setFilters(sync)
+      setAppliedFilters(sync)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.page, route.category])
+
   const go = useCallback((path: string) => {
     window.history.pushState({}, '', path)
     setRoute(routeFromPath(path + (path.includes('?') ? '' : window.location.search)))
@@ -5435,7 +5460,12 @@ export default function App() {
     return profiles
   }, [route.category])
   const results = useMemo(() => applyFilters(appliedFilters, source), [appliedFilters, source])
-  const recentlyActive = useMemo(() => profiles.slice(12, 24), [])
+  const visibleProfiles = useMemo(
+    () => (hiddenIds.size > 0 ? profiles.filter(p => !hiddenIds.has(p.id)) : profiles),
+    [hiddenIds],
+  )
+  const availableNow = useMemo(() => visibleProfiles.slice(0, 12), [visibleProfiles])
+  const recentlyActive = useMemo(() => visibleProfiles.slice(12, 24), [visibleProfiles])
 
   const update = (next: Partial<Filters>) => setFilters(current => ({ ...current, ...next }))
   const applySearch = () => setAppliedFilters({ ...filters })
@@ -5488,11 +5518,12 @@ export default function App() {
         />
         <ProfileList
           title="Available now"
-          items={profiles.slice(0, 12)}
+          items={availableNow}
           saved={saved}
           onToggleSave={toggleSave}
           onOpen={openProfileId}
           onSeeAll={() => go('/search/more-available')}
+          onHide={hideProfile}
         />
         <div className="spacer-41" />
         <ProfileList
@@ -5503,6 +5534,7 @@ export default function App() {
           onOpen={openProfileId}
           onSeeAll={() => go('/search/more-recent')}
           spaced
+          onHide={hideProfile}
         />
         <Browse onPick={pickTag} />
         <HomeContent onPick={pickTag} onNotice={setNotice} onGo={go} />
